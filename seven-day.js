@@ -1,6 +1,6 @@
 (function(){
     const SM=window.SemanticMap=window.SemanticMap||{};
-    const key='kotoba-hunter-seven-days-v1',local=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+    const key='kotoba-hunter-seven-days-v1'+(SM.studyGame?.active?':study:'+SM.studyGame.id:''),local=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
     const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const today=(date=new Date())=>[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
     const pair=value=>Array.isArray(value)?value[SM.state.currentLang==='zh'?1:0]:value;

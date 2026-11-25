@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ja">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>言葉ハンター｜比較実験の結果</title><link rel="stylesheet" href="study.css?v=2"></head>
+<body class="study-page">
+    <header class="study-header"><a href="./experiment.html">言葉ハンター · 比較実験</a></header>
+    <main class="study-analysis">
+        <h1>比較実験の結果</h1>
+        <p>この端末に保存した記録を集計します。ほかの端末の結果は、所有者のSupabaseから出力した <strong>study_summary</strong> のCSVを読み込んでください。</p>
+        <div class="study-actions"><button type="button" class="study-secondary" id="export-csv">この端末のCSVを保存</button><label>CSVを読み込む <input id="import-csv" type="file" accept=".csv,text/csv"></label></div>
+        <label><input id="include-pilot" type="checkbox">予備調査も表示する</label>
+        <label><input id="include-test" type="checkbox">ローカルテストも表示する</label>
+        <label>実験の版 <select id="analysis-protocol"><option value="day1-daily-12-v3">日常のことば（12語・2026/11/25）</option><option value="day1-learning-12-v2">旧版（12語・2026/11/19）</option><option value="day1-20-v1">旧版（20語・感想のみ）</option></select></label>
+        <p id="analysis-source" class="study-small"></p><p id="analysis-error" class="study-warning" role="alert"></p>
+        <div id="analysis-results"></div>
+        <p class="study-small">新版は「後テスト−前テスト」の伸びを比べます。p値は、同点を除いた両側の正確な符号検定です。楽しさなどの3問は別に示します。旧版と新版は合わせません。<a href="https://www.itl.nist.gov/div898/software/dataplot/refman1/auxillar/signtest.htm" target="_blank" rel="noopener noreferrer">検定の資料</a></p>
+        <p class="study-small">その日のことばの意味の理解を測ります。長期の記憶、物語や地図だけの効果は分かりません。候補教材の難しさや、前テストで全問正解だった人数も確認してください。</p>
+    </main>
+    <script src="study-learning.js?v=20261125"></script><script src="study-vocabulary.js?v=20261125"></script><script src="study-store.js?v=20261125"></script><script src="study-analysis.js?v=20261125"></script><script src="study-results.js?v=20261125"></script>
+</body></html>

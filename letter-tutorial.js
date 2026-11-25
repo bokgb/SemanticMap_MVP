@@ -18,7 +18,7 @@
     let completionObserver;
     const inkRuns = new Map();
     let host;
-    const localTest = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+    const localTest = !SM.studyGame?.active && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
     const escape = text => String(text ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const t = (ja, zh) => SM.state.currentLang === 'zh' ? zh : ja;
     function fresh() { return { phase:'welcome', introStep:0, captures:{}, finished:false }; }
@@ -169,7 +169,7 @@
         SM.audio?.dialogue('opening:'+beat,{welcome:'poco-hello',reply:'poco-thinking',search:'poco-confused',idea:'poco-idea',pen:'poco-thinking',thanks:'poco-thanks'}[beat]);
     }
     function target() { return state.phase==='pen' ? 'pen' : state.phase==='writing'&&!arrival ? active : null; }
-    function goal() { const key=target(); return key ? t(slots[key].ja,slots[key].zh) : ''; }
+    function goal() { const key=target();const fixed=SM.studyGame?.targetLabel?.(true,key);if(fixed)return t(fixed+'を撮って、届けよう。','拍摄'+fixed+'，送给波可。');return key ? t(slots[key].ja,slots[key].zh) : ''; }
     function prompt() {
         const key=target();
         const requirement = key==='pen' ? 'An actually visible writing pen, including a ballpoint pen, fountain pen or mechanical pencil.'
