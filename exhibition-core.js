@@ -1,7 +1,7 @@
 // Exhibition rules are independent of the experiment and research stores.
 export const SAVE_KEY = 'semantic-map-adventure-exhibition-v01';
 export const SCENES = [
-    {id:'ruins',title:'古びた遺跡',lead:'森の奥に、閉ざされた石の門。すき間から、小さな光がもれている。',goal:'遺跡に入る道を見つけよう。',hint:'石碑の文字を見つけたり、門の仕掛けを動かしたりしてみよう。',partial:'門のすき間が光り、石碑の文字が見えてきた。',done:'石の門がゆっくり開く。奥へ続く道が現れた！',targets:[{id:'gate',name:'石の門',verbs:['開ける','調べる','直す']},{id:'tablet',name:'石碑',verbs:['調べる','照らす','飾る']},{id:'vines',name:'つる',verbs:['動かす','調べる','結ぶ']}]},
+    {id:'ruins',title:'古びた遺跡',lead:'森の奥に、閉ざされた石の門。すき間から、小さな光がもれている。',goal:'遺跡に入る道を見つけよう。',hint:'石碑の文字を見つけたり、門の仕掛けを動かしたりしてみよう。',partial:'門のすき間が光り、石碑の文字が見えてきた。',done:'石の門がゆっくり開く。奥へ続く道が現れた！',targets:[{id:'gate',name:'石の門',verbs:['開ける','調べる','直す']},{id:'tablet',name:'石碑',verbs:['調べる','照らす','飾る']},{id:'vines',name:'つる',verbs:['動かす','切る','調べる','結ぶ']}]},
     {id:'cave',title:'魔物の洞窟',lead:'暗い洞窟で、魔物が道をふさいでいる。でも、なんだかさびしそう。',goal:'魔物のいる洞窟を通り抜けよう。',hint:'戦うだけが答えじゃない。食べものを渡す、光で道を探す方法もあるよ。',partial:'洞窟に光が差し、魔物がこちらを気にしはじめた。',done:'魔物が手をふり、明るくなった道をあけてくれた！',targets:[{id:'monster',name:'魔物',verbs:['渡す','戦う','楽しませる']},{id:'darkness',name:'暗い道',verbs:['照らす','調べる']},{id:'poco',name:'ポコ',verbs:['守る','渡す']}]},
     {id:'altar',title:'精霊の祭壇',lead:'森の精霊が待っていた。「きみの世界のものを、見せてくれる？」',goal:'精霊に気持ちを伝えて、森のしるしをもらおう。',hint:'花で飾る、ペンで気持ちを書く。あなたらしい使い方を考えてみよう。',partial:'祭壇の光が増え、精霊がほほえんだ。',done:'精霊がうなずき、森のしるしをくれた。冒険は大成功！',targets:[{id:'spirit',name:'精霊',verbs:['渡す','楽しませる','伝える']},{id:'altar',name:'祭壇',verbs:['飾る','照らす','直す']},{id:'memory',name:'冒険の思い出',verbs:['書く','伝える']}]}
 ];
@@ -24,6 +24,7 @@ export function restoreState(raw) {
         for(const key of ['attempts','progress','cleared'])if(!Array.isArray(s[key])||s[key].length!==3)return null;
         if(!s.attempts.every(n=>Number.isInteger(n)&&n>=0&&n<=50)||!s.progress.every(n=>Number.isInteger(n)&&n>=0&&n<=2)||!s.cleared.every(b=>typeof b==='boolean'))return null;
         if(!Array.isArray(s.log)||s.log.length>153||s.log.some(l=>!l||!Number.isInteger(l.stage)||l.stage<0||l.stage>2||!['success','partial','failure','assist'].includes(l.outcome)||['sentence','narrative','word','target','verb','source','effect'].some(k=>typeof l[k]!=='string'||l[k].length>500)))return null;
+        if(s.log.some(l=>l.toolUse!==undefined&&(typeof l.toolUse!=='string'||l.toolUse.length>120)))return null;
         if(['letter','reply','replySource'].some(k=>typeof s[k]!=='string'||s[k].length>2000)||!Number.isFinite(s.startedAt))return null;
         if(s.phase==='intro'&&(s.stage!==-1||s.prepared!==0)||s.phase==='prep'&&(s.stage!==-1||s.prepared!==s.bag.length)||s.phase==='play'&&(s.stage<0||s.prepared!==3)||['journal','letter','sent','reply'].includes(s.phase)&&!s.cleared.every(Boolean))return null;
         return s;
@@ -40,9 +41,10 @@ export function enterStage(s) {
     if(s.phase==='play'&&s.cleared[s.stage]){if(s.stage===2)s.phase='journal';else{s.stage++;s.shots++;}return true;}
     return false;
 }
-export function validateJudgment(r) {
+export function validateJudgment(r,context) {
     if(!r||!['success','partial','failure'].includes(r.outcome)||!['keep','consume','transform','damage'].includes(r.itemEffect)||typeof r.narrative!=='string'||!r.narrative.trim()||r.narrative.length>240||typeof r.poco!=='string'||!r.poco.trim()||r.poco.length>120||typeof r.newName!=='string'||r.newName.length>30)throw Error('Invalid judgment');
     if(['transform','damage'].includes(r.itemEffect)&&!r.newName.trim())throw Error('Missing transformed name');
+    if(context&&(typeof r.toolUse!=='string'||!r.toolUse.trim()||r.toolUse.length>120||!r.toolUse.includes(context.word)||!r.toolUse.includes(context.target)))throw Error('Missing tool or target in action');
     return r;
 }
 export function applyJudgment(s,{target,verb,itemId},r,source) {
@@ -52,7 +54,7 @@ export function applyJudgment(s,{target,verb,itemId},r,source) {
     s.progress[s.stage]=Math.min(2,s.progress[s.stage]+(r.outcome==='success'?2:r.outcome==='partial'?1:0));
     s.cleared[s.stage]=s.progress[s.stage]>=2;
     const sentence=`${item.word}で、${object.name}に「${verb}」を試した。`;
-    s.log.push({stage:s.stage,word:item.word,target:object.name,verb,sentence,outcome:r.outcome,narrative:r.narrative,source,effect:r.outcome==='failure'?'keep':r.itemEffect});
+    s.log.push({stage:s.stage,word:item.word,target:object.name,verb,sentence,toolUse:typeof r.toolUse==='string'?r.toolUse.slice(0,120):'',outcome:r.outcome,narrative:r.narrative,source,effect:r.outcome==='failure'?'keep':r.itemEffect});
     if(r.outcome!=='failure'){
         if(r.itemEffect==='consume')s.bag=s.bag.filter(i=>i.id!==itemId);
         if(['transform','damage'].includes(r.itemEffect)){item.word=r.newName;item.kana='';item.traits=r.itemEffect==='damage'?['壊れている']:['変化した'];}
@@ -67,8 +69,17 @@ export function assist(s) {
 // The fallback is deliberately small and visible; arbitrary objects still go to AI.
 export function fallbackJudgment(s,action) {
     const item=s.bag.find(i=>i.id===action.itemId),word=item?.word||'',v=action.verb;
-    const fit=(/書|伝/.test(v)&&/ペン|鉛筆|筆/.test(word))||(/照ら/.test(v)&&/ライト|懐中電灯|スマホ|スマートフォン/.test(word))||(/渡す/.test(v)&&/パン|コーラ|水|お茶|花|菓子/.test(word))||(/飾る|楽しませる/.test(v)&&/花|葉/.test(word));
-    return {outcome:fit?'success':'partial',itemEffect:fit&&v==='渡す'?'consume':'keep',newName:'',narrative:fit?`${word}の使い方がぴったり！ ポコと協力して、先へ進む方法が見つかった。`:`${word}を使ってみると、小さな手がかりが見つかった。別の使い方も試そう。`,poco:fit?'そのアイデア、すてき！ 一緒に進もう！':'少し進んだね。もう一度、工夫してみよう！'};
+    const target=SCENES[s.stage]?.targets.find(t=>t.id===action.target)?.name||'';
+    const result=(outcome,toolUse,narrative,itemEffect='keep')=>({outcome,toolUse,narrative,itemEffect,newName:'',poco:outcome==='success'?`${word}の使い方、ぴったりだったね！`:outcome==='partial'?`${word}が役に立ったね。あと少し！`:`${word}の別の使い方も考えてみよう。`});
+    if(action.target==='vines'&&v==='切る'&&/はさみ|ハサミ|鋏|ナイフ|カッター|剪刀/.test(word))return result('success',`${word}の刃で${target}を切り、門の取っ手から取りのぞいた。`,'取っ手が動かせるようになり、門を開けられた。');
+    if(action.target==='vines'&&v==='動かす'&&/ダンベル|おもり|重り|哑铃/.test(word))return result('partial',`${word}を重りにして${target}を引っぱり、石碑にかかる部分をずらした。`,'隠れていた石碑の文字が見えた。');
+    if(action.target==='gate'&&v==='開ける'&&/ダンベル|おもり|重り|哑铃/.test(word))return result('partial',`${word}を${target}に押し当て、重さをかけて動かそうとした。`,'門が少し動き、小さなすき間ができた。');
+    if(action.target==='tablet'&&v==='調べる'&&/ペン|鉛筆|筆/.test(word))return result('partial',`${word}の先で${target}の溝をたどり、かすれた文字を確かめた。`,'門の仕掛けを動かす手がかりが見つかった。');
+    if(/書く|伝える/.test(v)&&/ペン|鉛筆|筆/.test(word))return result('success',`${word}で${target}についての気持ちを文字にして伝えた。`,'精霊が文字を読み、うれしそうにうなずいた。');
+    if(v==='照らす'&&/ライト|懐中電灯|スマホ|スマートフォン/.test(word))return result(action.target==='darkness'?'success':'partial',`${word}の光を${target}に向け、見えなかったところを照らした。`,action.target==='darkness'?'足元の道が見え、安全に洞窟を通れるようになった。':'隠れていた細かな形が見えた。');
+    if(v==='渡す'&&/パン|コーラ|水|お茶|花|菓子/.test(word))return result(action.target==='poco'?'partial':'success',`${word}を${target}に差し出し、受け取ってもらった。`,action.target==='monster'?'魔物がよろこんで、道をあけてくれた。':action.target==='spirit'?'気持ちが伝わり、精霊が森のしるしをくれた。':'ポコが元気になった。通り道はまだ探す必要がある。','consume');
+    if(/飾る|楽しませる/.test(v)&&/花|葉/.test(word))return result(action.target==='altar'||action.target==='spirit'?'success':'partial',`${word}の色や形を生かして${target}を飾り、目を楽しませた。`,action.target==='altar'||action.target==='spirit'?'精霊が飾りを気に入り、森のしるしをくれた。':'まわりが明るい雰囲気になった。');
+    return result('failure',`${word}で${target}に「${v}」を試したが、有効な使い方は見つからなかった。`,'道具はそのまま。別の組み合わせを試してみよう。');
 }
 export function fallbackReply(s) {
     const words=[...new Set(s.log.filter(l=>l.outcome!=='assist').map(l=>l.word))].slice(0,4).join('、')||'いろいろなもの';

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {chromium} from '@playwright/test';
-import {SAVE_KEY,SCENES,SAMPLES,freshState,restoreState,addItem,enterStage,applyJudgment,assist,validateJudgment} from '../exhibition-core.js';
+import {SAVE_KEY,SCENES,SAMPLES,freshState,restoreState,addItem,enterStage,applyJudgment,assist,validateJudgment,fallbackJudgment} from '../exhibition-core.js';
 
 const base=process.env.TEST_ORIGIN||'http://127.0.0.1:8000';
 const out='work/exhibition-adventure';await fs.mkdir(out,{recursive:true});
@@ -30,6 +30,14 @@ const play=()=>{const s=prep();assert.ok(enterStage(s));return s;};
     assert.ok(enterStage(s));assert.equal(s.phase,'journal');assert.ok(restoreState(JSON.stringify(s)));
     assert.equal(restoreState('{bad'),null);assert.equal(restoreState(JSON.stringify({...s,shots:-1})),null);
     assert.throws(()=>validateJudgment({...judgment(),outcome:'win'}));assert.throws(()=>validateJudgment(judgment('success','transform')));
+    assert.throws(()=>validateJudgment(judgment(),{word:'ダンベル',target:'つる'}),'Generic verdicts must not hide the photographed item');
+    const weighted=play();weighted.bag[0].word='ダンベル';weighted.bag[0].traits=['重い','硬い'];
+    const pull={target:'vines',verb:'動かす',itemId:weighted.bag[0].id};const weightResult=fallbackJudgment(weighted,pull);
+    validateJudgment(weightResult,{word:'ダンベル',target:'つる'});assert.match(weightResult.toolUse,/重り/);assert.equal(weightResult.outcome,'partial');
+    weighted.bag[0].word='ハサミ';const cut={...pull,verb:'切る'};const scissorsResult=fallbackJudgment(weighted,cut);
+    validateJudgment(scissorsResult,{word:'ハサミ',target:'つる'});assert.match(scissorsResult.toolUse,/刃/);assert.equal(scissorsResult.outcome,'success');
+    assert.ok(applyJudgment(weighted,cut,scissorsResult,'fallback'));assert.equal(restoreState(JSON.stringify(weighted)).log.at(-1).toolUse,scissorsResult.toolUse);
+    const unsuitable=play();unsuitable.bag[0].word='パン';assert.equal(fallbackJudgment(unsuitable,{...cut,itemId:unsuitable.bag[0].id}).outcome,'failure');
     reports.push('Rules passed: initial 3; +1 each stage; carried credits; 5 slots; atomic replacement; partial x2; failure keeps item; transform/consume; assist guard; save validation.');
 }
 const browser=await chromium.launch();
@@ -46,7 +54,8 @@ try{
         if(apiMode==='unrecognized')return route.fulfill(response({recognized:false,word:'',kana:'',traits:[]}));
         if(apiMode==='reply')return route.fulfill(response({reply:'冒険の友だちへ\nペンで石碑を調べたことも、パンを魔物に渡したことも、楽しかったね。手紙をありがとう。また一緒に冒険しよう！\nポコより'}));
         if(apiMode==='photo')return route.fulfill(response({recognized:true,word:'ペン',kana:'ぺん',traits:['書ける','細い']}));
-        return route.fulfill(response(judgment(apiMode)));
+        const data=JSON.parse(lastRequest.contents[0].parts[0].text.match(/Player data: (.*)\. Outcome success/s)[1]);
+        return route.fulfill(response({...judgment(apiMode),toolUse:`${data.item.word}を使って${data.target}に「${data.verb}」を試した。`}));
     });
     const save=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),SAVE_KEY);
     const click=async a=>{const modal=page.locator(`#overlay[open] [data-action="${a}"]`);await (await modal.count()?modal:page.locator(`[data-action="${a}"]`)).first().click();};
@@ -79,7 +88,7 @@ try{
     await click('send');assert.equal((await save()).phase,'sent');await page.screenshot({path:out+'/05-sent-letter.png',fullPage:true});apiMode='reply';await click('receive');await page.locator('.received').waitFor();assert.equal((await save()).replySource,'ai');await within();
     await page.screenshot({path:out+'/06-reply-mobile.png',fullPage:true});await click('records');await page.locator('#overlay-body').evaluate(el=>el.scrollTop=el.scrollHeight);
     assert.ok(await page.evaluate(()=>{const h=document.querySelector('#overlay header').getBoundingClientRect(),f=document.querySelector('#overlay-footer').getBoundingClientRect();return h.top>=0&&f.bottom<=innerHeight;}),'Modal controls stay accessible');await click('close');
-    await page.setViewportSize({width:1440,height:1000});await seed(play());await choose('gate','調べる');await page.screenshot({path:out+'/07-desktop.png',fullPage:true});await within();
+    await page.setViewportSize({width:1440,height:1000});await seed(play());await choose('tablet','調べる');await page.screenshot({path:out+'/07-desktop.png',fullPage:true});await within();
     // Cancellation cannot store a late result, and an actual timer expiry uses fallback.
     apiMode='slow';const before=await save();await click('judge');await page.locator('.transfer').waitFor();await click('close');await page.waitForTimeout(100);assert.deepEqual((await save()).log,before.log);
     await page.clock.install();await click('judge');await page.locator('.transfer').waitFor();await page.clock.fastForward(12500);await page.locator('#overlay[open][data-outcome="partial"]').waitFor();assert.equal((await save()).log.at(-1).source,'fallback');await click('close');await page.clock.resume();
