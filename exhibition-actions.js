@@ -1,5 +1,9 @@
 // AI chooses a small set of actions; these physical limits also apply when offline.
 export const ACTION_VERBS=['調べる','動かす','切る','結ぶ','照らす','飾る','渡す','楽しませる','伝える','書く','開ける','直す','守る','戦う','押す','たたく','なぞる','こする','支える','重りにする','見せる'];
+export const ACTION_CACHE_KEY='semantic-map-adventure-exhibition-actions-v1';
+export const ACTION_GUIDANCE='For each item and target choose up to 3 distinct, natural useful Japanese verbs in order of suitability. Use only allowed verbs and the actual physical properties of this item. Return [] if nothing fits; never fill slots with unrelated actions or generic investigation that does not use the item. Plain scissors cannot illuminate a tablet or cut stone. Bread cannot cut or meaningfully investigate vines. A dumbbell can move vines or act as a weight, never emit light. A pen can trace tablet grooves. Flowers can be offered to a creature or decorate an altar. No arbitrary magic or invented abilities. An action can offer a clue without solving the whole scene.';
+export const actionCacheKey=(stage,targetId,item)=>JSON.stringify([stage,targetId,item.id,item.word,item.traits]);
+export function sceneActionSchema(scene){return {type:'OBJECT',properties:Object.fromEntries(scene.targets.map(target=>[target.id,{type:'ARRAY',items:{type:'STRING',enum:ACTION_VERBS}}])),required:scene.targets.map(target=>target.id)};}
 function abilities(item){
     const word=item?.word||'',traits=(item?.traits||[]).join(' '),all=word+' '+traits;
     return {

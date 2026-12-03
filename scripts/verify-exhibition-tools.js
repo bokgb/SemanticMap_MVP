@@ -20,8 +20,8 @@ try{
     page.on('pageerror',e=>report.errors.push(e.message));
     let active;
     if(!live)await page.route('**/api/gemini',route=>{
-        const actions=route.request().postDataJSON().contents[0].parts[0].text.startsWith('Task: actions.');
-        const result=actions?{verbs:[active.verb]}:{outcome:active.outcome,...(!active.generic?{toolUse:active.toolUse}:{}),narrative:active.narrative,poco:'道具の特徴を生かせたね。',itemEffect:active.effect||'keep',newName:active.newName||''};
+        const prompt=route.request().postDataJSON().contents[0].parts[0].text,actions=prompt.startsWith('Task: prepareActions.');
+        const result=actions?{items:JSON.parse(prompt.match(/Data: (.*)$/s)[1]).items.map(item=>({itemId:item.id,actions:{[active.target]:[active.verb]}}))}:{outcome:active.outcome,...(!active.generic?{toolUse:active.toolUse}:{}),narrative:active.narrative,poco:'道具の特徴を生かせたね。',itemEffect:active.effect||'keep',newName:active.newName||''};
         return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify(result)}]}}]})});
     });
     await page.goto(base+'/exhibition.html');

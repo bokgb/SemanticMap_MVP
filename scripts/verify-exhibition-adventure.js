@@ -50,17 +50,16 @@ try{
     const mockApi=async route=>{
         lastRequest=route.request().postDataJSON();
         const prompt=lastRequest.contents[0].parts[0].text;
-        if(prompt.startsWith('Task: actions.')){
-            const {target,item}=JSON.parse(prompt.match(/Data: (.*)$/s)[1]);
-            const verbs=target.id==='memory'?['書く','伝える']:target.id==='monster'?['渡す','見せる']:target.id==='vines'?['動かす','調べる']:target.id==='gate'?['開ける','調べる']:['調べる','なぞる'];
-            return route.fulfill(response({verbs}));
+        if(prompt.startsWith('Task: prepareActions.')){
+            const data=JSON.parse(prompt.match(/Data: (.*)$/s)[1]);
+            return route.fulfill(response({items:data.items.map(item=>({itemId:item.id,actions:Object.fromEntries(data.targets.map(target=>[target.id,target.id==='memory'?['書く','伝える']:target.id==='monster'?['渡す','見せる']:target.id==='vines'?['動かす','調べる']:target.id==='gate'?['開ける','調べる']:['調べる','なぞる']]))}))}));
         }
         if(apiMode==='offline')return route.fulfill({status:503,body:'offline'});
         if(apiMode==='slow')return; // Browser AbortController must end this pending request.
         if(apiMode==='bad')return route.fulfill(response({outcome:'win'}));
         if(apiMode==='unrecognized')return route.fulfill(response({recognized:false,word:'',kana:'',traits:[]}));
         if(apiMode==='reply')return route.fulfill(response({reply:'冒険の友だちへ\nペンで石碑を調べたことも、パンを魔物に渡したことも、楽しかったね。手紙をありがとう。また一緒に冒険しよう！\nポコより'}));
-        if(apiMode==='photo')return route.fulfill(response({recognized:true,word:'ペン',kana:'ぺん',traits:['書ける','細い']}));
+        if(apiMode==='photo')return route.fulfill(response({recognized:true,word:'ペン',kana:'ぺん',traits:['書ける','細い'],actions:{gate:['調べる'],tablet:['調べる','なぞる'],vines:['動かす','調べる']}}));
         const data=JSON.parse(lastRequest.contents[0].parts[0].text.match(/Player data: (.*)\. Outcome success/s)[1]);
         return route.fulfill(response({...judgment(apiMode),toolUse:`${data.item.word}を使って${data.target}に「${data.verb}」を試した。`}));
     };
@@ -72,7 +71,7 @@ try{
         await page.locator(`[data-action="target"][data-id="${target}"]`).click();
         assert.equal(await page.locator('[data-action="verb"]').count(),0,'Choose a tool before showing verbs');
         await page.locator('[data-action="item"]').nth(index).click();
-        assert.equal(await page.locator('[data-action="judge"]').isEnabled(),false,'A new tool needs a verb');
+        await page.locator(`[data-action="verb"][data-verb="${verb}"]`).waitFor();assert.equal(await page.locator('[data-action="judge"]').isEnabled(),false,'A new tool needs a verb');
         await page.locator(`[data-action="verb"][data-verb="${verb}"]`).click();
         assert.ok(await page.locator('[data-action="judge"]').isEnabled());
     };
