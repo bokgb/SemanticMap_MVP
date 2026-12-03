@@ -266,7 +266,7 @@ async function captureRoute(context, route) {
   }
   await page.goto(`${baseURL}${route.path}`, { waitUntil: 'domcontentloaded' });
   await page.locator(route.readySelector).waitFor({ state: 'visible', timeout: 15000 });
-  if(route.adventurePreview==='opening')await page.locator('.opening-photo img').evaluateAll(images=>Promise.all(images.map(image=>image.decode())));
+  if(route.adventurePreview==='opening')await page.locator('.camp-intro [data-typewriter]').click();
   if(route.adventurePreview==='play'){
     await page.locator('[data-action="target"][data-id="tablet"]').click();
     await page.locator('[data-action="item"]').first().click();

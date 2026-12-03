@@ -28,7 +28,13 @@ try{
         assert.deepEqual(await page.locator('.game-cover>.world-svg').evaluate(e=>({art:e.outerHTML,rect:JSON.stringify(e.getBoundingClientRect())})),camp,'Starting must leave the camp and camera unchanged');
         await page.screenshot({path:`${output}/solo-opening-${width}.png`});
         await page.locator('[data-action="opening-back"]').click();assert.ok(await page.locator('.cover-title').isVisible());await page.locator('[data-action="start"]').click();await page.reload();assert.ok(await page.locator('.camp-intro').isVisible());
-        await page.locator('[data-action="opening-next"]').click();assert.ok((await page.locator('.dock-heading').innerText()).includes('きみのもちもの'));
+        for(let step=0;step<4;step++){
+            assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).openingStep,SAVE_KEY),step);assert.equal(await page.locator('.opening-line br').count(),2);
+            assert.equal(await page.locator('.camp-intro').getAttribute('data-typing'),'false','Reduced motion shows the whole line immediately');
+            assert.deepEqual(await page.locator('.game-cover>.world-svg').evaluate(e=>({art:e.outerHTML,rect:JSON.stringify(e.getBoundingClientRect())})),camp);
+            assert.ok(await page.locator('.camp-intro-controls').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight));await page.screenshot({path:`${output}/juice-opening-${step}-${width}.png`});await page.locator('[data-action="opening-next"]').click();
+        }
+        assert.ok((await page.locator('.dock-heading').innerText()).includes('きみのもちもの'));
         assert.deepEqual(await page.locator('.prep-world>.world-svg').evaluate(e=>({art:e.outerHTML,rect:JSON.stringify(e.getBoundingClientRect())})),camp,'Preparation must keep the same camp and camera');
         assert.ok(!/ポコ|Poco/.test(await page.locator('body').innerText()));assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         report.playerOpening.push({width,height,solo:true,campContinuous:true,backAndRestore:true});
@@ -37,6 +43,14 @@ try{
     await seed({...freshState(),openingStep:3});await page.locator('[data-action="opening-next"]').click();assert.ok(await page.locator('.pack-dock').isVisible());
     const historical={...freshState(),phase:'reply',stage:2,prepared:3,bag:items(),cleared:[true,true,true],progress:[2,2,2],reply:'前の旅の手紙です。ポコより',replySource:'ai'};delete historical.replyAuthor;
     await seed(historical);assert.equal(await page.locator('h1').innerText(),'前の冒険の手紙');assert.equal(await page.locator('.received').innerText(),historical.reply);
+    await page.setViewportSize({width:390,height:844});await page.emulateMedia({reducedMotion:'no-preference'});await seed({...freshState(),openingStep:0});
+    await page.waitForTimeout(150);const letters=await page.locator('.opening-line .type-char').evaluateAll(elements=>({total:elements.length,visible:elements.filter(e=>Number(getComputedStyle(e).opacity)>.9).length}));assert.ok(letters.visible>0&&letters.visible<letters.total,'Letters appear gradually without moving the paragraph');
+    const beforeReveal=await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY);await page.locator('[data-action="opening-next"]').click();assert.equal(await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY),beforeReveal,'First tap reveals without advancing');assert.equal(await page.locator('.camp-intro').getAttribute('data-typing'),'false');
+    await page.locator('[data-action="opening-next"]').click();assert.equal(await page.locator('.camp-intro').getAttribute('data-typing'),'true');await page.locator('.opening-line').click();assert.equal(await page.locator('.camp-intro').getAttribute('data-typing'),'false');
+    await page.locator('[data-action="opening-back"]').click();assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).openingStep,SAVE_KEY),0);await page.locator('[data-action="opening-skip"]').click();await page.waitForTimeout(150);assert.equal(await page.locator('.type-char').count(),0);assert.ok(await page.locator('.pack-dock').isVisible());
+    await seed({...freshState(),openingStep:2});await page.waitForFunction(()=>document.querySelector('.camp-intro')?.dataset.typing==='false',null,{timeout:6500});assert.equal(await page.locator('[data-action="opening-next"]').innerText(),'森の奥を見つめる');
+    await page.locator('[data-action="reset"]').click();await page.locator('[data-action="confirm-reset"]').click();assert.ok(await page.locator('[data-action="start"]').isVisible());assert.equal(await page.locator('.type-char').count(),0);await page.emulateMedia({reducedMotion:'reduce'});
+    report.typewriter={gradual:true,tapToReveal:true,backAndSkipCancel:true,naturalCompletion:true,reducedMotion:true};
     for(const [width,height] of [[320,568],[390,844],[768,1024],[1440,900]]){
         await page.setViewportSize({width,height});
         for(let stage=0;stage<3;stage++){
@@ -81,9 +95,11 @@ try{
     for(const [width,height] of [[320,568],[390,844]]){
         await page.setViewportSize({width,height});
         for(const [result,longResponse] of [['failure',false],['partial',false],['success',false],['partial',true]]){
+            const animate=width===390&&result==='partial'&&!longResponse;await page.emulateMedia({reducedMotion:animate?'no-preference':'reduce'});
             outcome=result;verbose=longResponse;await seed({...freshState(),phase:'play',stage:0,prepared:3,shots:1,bag:[{id:'weight',word:'ダンベル',kana:'だんべる',traits:['重い','硬い','握れる'],photo}]});
             await page.locator('[data-action="target"][data-id="vines"]').click();await page.locator('[data-action="item"]').click();await page.locator(`[data-verb="${longResponse?'重りにする':'動かす'}"]`).click();await page.locator('[data-action="judge"]').click();await page.locator(`#overlay[data-outcome="${result}"]`).waitFor();
             assert.equal(await page.locator('#overlay .used-tool-copy>strong').innerText(),'ダンベル');assert.ok((await page.locator('.dm-narration').innerText()).includes('つる'));assert.equal(await page.locator('#overlay .poco-talk, #overlay .story-next').count(),0);assert.ok(!/ポコ|Poco/.test(await page.locator('body').innerText()));
+            if(animate){assert.equal(await page.locator('#overlay').getAttribute('data-typing'),'true');const before=await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY);await page.locator('.tool-use').click();assert.equal(await page.locator('#overlay').getAttribute('data-typing'),'false');assert.equal(await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY),before);}
             assert.ok(await page.locator('#overlay').evaluate(e=>e.getBoundingClientRect().height<=innerHeight*.55),'Result leaves the upper scene visible');
             assert.equal(await page.locator('.vines-moved').count(),result==='failure'?0:1,'Moving vines or using a weight must change the visible vines');
             if(!longResponse)assert.ok((await page.locator('.result-story').innerText()).length<=85);
