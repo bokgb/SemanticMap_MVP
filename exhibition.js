@@ -1,5 +1,5 @@
-import {SAVE_KEY,SCENES,SAMPLES,freshState,restoreState,addItem,enterStage,validateJudgment,applyJudgment,assist,fallbackJudgment,fallbackReply} from './exhibition-core.js?v=solo14';
-import {worldArt} from './exhibition-world.js';
+import {SAVE_KEY,SCENES,SAMPLES,freshState,restoreState,addItem,enterStage,validateJudgment,applyJudgment,assist,fallbackJudgment,fallbackReply} from './exhibition-core.js?v=sentence17';
+import {worldArt} from './exhibition-world.js?v=sentence17';
 import {ACTION_CACHE_KEY,ACTION_GUIDANCE,actionCacheKey,sceneActionSchema,candidateVerbs,validateActions,fallbackActions} from './exhibition-actions.js?v=solo14';
 
 const $=s=>document.querySelector(s),root=$('#adventure'),dialog=$('#overlay');
@@ -43,7 +43,7 @@ function typeNarration(scope,key){
     typingTimer=setTimeout(()=>{if(typing===current)finishTyping();},Math.max(0,delay-elapsed+70));
 }
 function refreshTyping(){
-    if(state.phase==='intro'&&Number.isInteger(state.openingStep))typeNarration($('.camp-intro'),'opening:'+state.openingStep);
+    if(state.phase==='intro'&&Number.isInteger(state.openingStep))typeNarration($('.camp-intro'),'opening:'+state.openingStep+':'+(state.openingLine??0));
     else if(state.phase==='play'&&journey)typeNarration($('.journey-story'),'journey:'+state.stage+':'+state.log.length);
     else stopTyping();
 }
@@ -82,14 +82,14 @@ function stageArt(){
 function bagMarkup(choose=false){return `<div class="bag-grid">${Array.from({length:5},(_,i)=>{const item=state.bag[i];return item?`<button type="button" class="bag-slot ${selection.itemId===item.id&&choose?'selected':''}" data-action="${choose?'item':'inspect'}" data-id="${esc(item.id)}" ${choose?`aria-pressed="${selection.itemId===item.id}"`:''} aria-label="${esc(item.word)}${item.sample?'（サンプル）':''}"><img src="${esc(item.photo)}" alt=""><span>${esc(item.word)}</span>${item.sample?'<small>sample</small>':''}</button>`:`<div class="bag-slot empty ${state.phase==='prep'&&i<3?'to-fill':''}" aria-label="空きスロット"><span>${state.phase==='prep'&&i<3?icon('camera'):'·'}</span></div>`;}).join('')}</div>`;}
 function captureControls(){const disabled=state.shots<1?'disabled':'';return `<div class="capture-row">${button('album',icon('photo')+'<span>写真</span>','capture-alt',`${disabled} aria-label="アルバムから写真を選ぶ"`)}${button('camera',icon('camera'),'shutter',`${disabled} aria-label="ものを撮る"`)}${button('samples',icon('bag')+'<span>サンプル</span>','capture-alt',disabled)}</div>`;}
 const openingBeats=[
-    {title:'目覚め',mood:'cold',line:'目を開けると、知らない森の中だった。\n冷たい風が頬をなで、きみは思わず肩をすくめる。\n目の前では、小さな焚き火が揺れている。',answer:'火に手をかざす'},
-    {title:'小さなぬくもり',mood:'warm',line:'火に手をかざすと、指先が少しずつ温まる。\nそのとき、手元のカメラが淡く光った。\n画面には、見覚えのない言葉が浮かんでいる。',answer:'画面をのぞく'},
-    {title:'写真のちから',mood:'magic',line:'「写したものは、この森で道具になる。」\nその下に、精霊が守る「森のしるし」の文字。\nそれがあれば、森の出口を見つけられるらしい。',answer:'森の奥を見つめる'},
-    {title:'出発のまえに',mood:'ready',line:'焚き火の向こうに、細い小道が続いている。\n道をふさぐものがあっても、写真の道具が役立つはずだ。\n身近なものを3つ、選んでから出発しよう。',answer:'道具を選ぶ'}
+    {title:'目覚め',mood:'cold',line:'目を開けると、知らない森の中だった。\n冷たい風に、思わず肩が震える。\n目の前で、小さな焚き火が揺れる。',answer:'火に手をかざす'},
+    {title:'小さなぬくもり',mood:'warm',line:'火に手をかざすと、指先が温まる。\n手元のカメラが、淡く光った。\n画面に、不思議な言葉が浮かぶ。',answer:'画面をのぞく'},
+    {title:'写真のちから',mood:'magic',line:'「写したものは、この森で道具になる。」\n精霊が守る「森のしるし」。\nそれが、森の出口を教えてくれる。',answer:'森の奥を見つめる'},
+    {title:'出発のまえに',mood:'ready',line:'焚き火の先に、小道が続いている。\n困ったら、写真の道具を使おう。\n身近なものを3つ、持っていこう。',answer:'道具を選ぶ'}
 ];
 function openingMarkup(){
-    const beat=openingBeats[state.openingStep];
-    return `<h1 class="sr-only">冒険のはじまり</h1>${button('opening-skip','準備へ','opening-skip')}<div class="camp-atmosphere mood-${beat.mood}" aria-hidden="true"><div class="camp-wind"><i></i><i></i><i></i></div><div class="camp-firelight"></div><div class="camp-embers"><i></i><i></i><i></i><i></i><i></i></div>${state.openingStep===0?'<div class="wake-lids"></div>':''}</div><section class="camp-intro" aria-label="語り手の話"><div class="camp-story-heading"><span class="narrator-label">語り手</span><small>${esc(beat.title)}</small></div><p class="opening-line" data-typewriter aria-live="polite" aria-atomic="true">${esc(beat.line).replace(/\n/g,'<br>')}</p><div class="camp-intro-controls">${button('opening-back',icon('back'),'icon-button','aria-label="前の話に戻る"')}<span class="story-progress" aria-label="${state.openingStep+1} / 4">${openingBeats.map((_,i)=>`<i class="${i===state.openingStep?'current':''}"></i>`).join('')}</span>${button('opening-next',esc(beat.answer),'primary',`data-typing-next data-next-label="${esc(beat.answer)}"`)}</div><span class="type-hint" aria-hidden="true">タップですぐ表示</span></section>`;
+    const beat=openingBeats[state.openingStep],lines=beat.line.split('\n'),line=state.openingLine??0,answer=line===lines.length-1?beat.answer:'つづきを読む';
+    return `<h1 class="sr-only">冒険のはじまり</h1>${button('opening-skip','準備へ','opening-skip')}<div class="camp-atmosphere mood-${beat.mood}" aria-hidden="true"><div class="camp-wind"><i></i><i></i><i></i></div><div class="camp-firelight"></div><div class="camp-embers"><i></i><i></i><i></i><i></i><i></i></div>${state.openingStep===0&&(state.openingLine??0)===0?'<div class="wake-lids"></div>':''}</div><section class="camp-intro" data-action="opening-advance" aria-label="語り手の話"><div class="camp-story-heading"><span class="narrator-label">語り手</span><small>${esc(beat.title)}</small></div><p class="opening-line" data-typewriter aria-live="polite" aria-atomic="true">${esc(lines[line])}</p><div class="camp-intro-controls">${button('opening-back',icon('back'),'icon-button','aria-label="前の話に戻る"')}<span class="story-progress" aria-label="${state.openingStep+1} / 4">${openingBeats.map((_,i)=>`<i class="${i===state.openingStep?'current':''}"></i>`).join('')}</span>${button('opening-next',esc(answer),'primary',`data-typing-next data-next-label="${esc(answer)}"`)}</div><span class="type-hint" aria-hidden="true">タップですぐ表示</span></section>`;
 }
 function render(){
     const scene=SCENES[state.stage];
@@ -253,7 +253,7 @@ async function receive(){
     if(token+1!==sequence)return;busy=false;document.body.classList.remove('is-resolving');dialog.close();state.reply=reply;state.replySource=source;state.replyAuthor='spirit';state.phase='reply';update();focusMain();audio.play('complete');
 }
 function reset(){stopTyping();cancelRequest();cancelActions();stopPreparation();actionCache.clear();pending=null;lastUsedItem=null;journey=null;dialog.close();state=freshState();selection={target:'',verb:'',itemId:''};notice='';try{localStorage.removeItem(SAVE_KEY);localStorage.removeItem(ACTION_CACHE_KEY);}catch{}render();focusMain();audio.resetDialogue();}
-function finishOpening(){state.openingStep=null;state.phase='prep';notice='';update();focusMain();}
+function finishOpening(){state.openingStep=null;state.openingLine=0;state.phase='prep';notice='';update();focusMain();}
 document.addEventListener('click',event=>{
     const text=event.target.closest('[data-typewriter]');if(text&&typing?.scope.contains(text)&&!typing.done){finishTyping();return;}
     const control=event.target.closest('[data-action]');if(!control||control.disabled)return;
@@ -264,9 +264,9 @@ document.addEventListener('click',event=>{
     if(action==='close'){close();return;}
     if(busy)return;
     switch(action){
-        case 'start':if(state.phase==='intro'){state.openingStep=0;notice='';update();focusMain();}break;
-        case 'opening-next':if(state.phase==='intro'&&Number.isInteger(state.openingStep)){if(typing&&!typing.done){finishTyping();break;}if(state.openingStep<openingBeats.length-1){state.openingStep++;update();focusMain();}else finishOpening();}break;
-        case 'opening-back':if(state.phase==='intro'){state.openingStep=state.openingStep>0?state.openingStep-1:null;update();focusMain();}break;
+        case 'start':if(state.phase==='intro'){state.openingStep=0;state.openingLine=0;notice='';update();focusMain();}break;
+        case 'opening-advance':case 'opening-next':if(state.phase==='intro'&&Number.isInteger(state.openingStep)){if(typing&&!typing.done){finishTyping();break;}const line=state.openingLine??0;if(line<openingBeats[state.openingStep].line.split('\n').length-1){state.openingLine=line+1;update();focusMain();}else if(state.openingStep<openingBeats.length-1){state.openingStep++;state.openingLine=0;update();focusMain();}else finishOpening();}break;
+        case 'opening-back':if(state.phase==='intro'){if(state.openingLine>0)state.openingLine--;else if(state.openingStep>0){state.openingStep--;state.openingLine=openingBeats[state.openingStep].line.split('\n').length-1;}else{state.openingStep=null;state.openingLine=0;}update();focusMain();}break;
         case 'opening-skip':if(state.phase==='intro'&&Number.isInteger(state.openingStep))finishOpening();break;
         case 'journey-camera':case 'camera':case 'album':if(canCapture()){if(dialog.open)close();if(journey){journey=null;render();}$(action==='album'?'#album-file':'#camera-file').click();}break;
         case 'samples':if(canCapture()&&journey){journey=null;render();}samples();break;

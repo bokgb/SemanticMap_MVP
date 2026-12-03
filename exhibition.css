@@ -63,3 +63,5 @@ dialog[data-kind=result]{margin:auto auto max(12px,env(safe-area-inset-bottom));
 @media(prefers-reduced-motion:reduce){.type-char{opacity:1;animation:none}.camp-atmosphere .wake-lids{display:none}.camp-wind,.camp-embers{display:none}.game-cover .camp-flame,.prep-world .camp-flame,.camp-firelight,.camp-intro.is-revealed .primary{animation:none}.mood-magic .camp-firelight{animation:none}.type-hint{display:none}}
 .with-opening .camp-embers{bottom:38%}
 @media(max-height:650px) and (max-width:779px){.with-opening .camp-embers{bottom:47%}}
+.camp-art+.world-moon{display:none}.camp-intro{cursor:pointer}.camp-firelight{top:15%;bottom:26%}.with-opening .camp-embers{bottom:40%}
+@media(max-height:650px) and (max-width:779px){.with-opening .camp-embers{bottom:40%}}

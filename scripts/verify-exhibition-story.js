@@ -18,7 +18,7 @@ try{
     const controls=async()=>assert.ok(await page.evaluate(()=>{const d=document.querySelector('#overlay'),h=d.querySelector('header').getBoundingClientRect(),f=d.querySelector('footer').getBoundingClientRect();return h.top>=0&&f.bottom<=innerHeight&&d.getBoundingClientRect().right<=innerWidth&&document.documentElement.scrollWidth<=innerWidth;}),'Narration scrolls while header and footer stay on screen');
     const close=()=>page.locator('#overlay-footer [data-action="close"]').click();
     await page.goto(base+'/exhibition.html');
-    for(const [width,height] of [[320,568],[390,844],[1440,900]]){
+    for(const [width,height] of [[320,568],[390,667],[390,844],[1440,900]]){
         await page.setViewportSize({width,height});await seed(freshState());
         assert.ok((await page.locator('.cover-title h1').innerText()).includes('きみ'));assert.equal(await page.locator('.cover-poco, .cover-photos, .viewfinder, .game-cover img').count(),0);
         assert.ok(await page.locator('.cover-start>.primary').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight));await page.screenshot({path:`${output}/player-cover-${width}.png`});
@@ -28,27 +28,32 @@ try{
         assert.deepEqual(await page.locator('.game-cover>.world-svg').evaluate(e=>({art:e.outerHTML,rect:JSON.stringify(e.getBoundingClientRect())})),camp,'Starting must leave the camp and camera unchanged');
         await page.screenshot({path:`${output}/solo-opening-${width}.png`});
         await page.locator('[data-action="opening-back"]').click();assert.ok(await page.locator('.cover-title').isVisible());await page.locator('[data-action="start"]').click();await page.reload();assert.ok(await page.locator('.camp-intro').isVisible());
-        for(let step=0;step<4;step++){
-            assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).openingStep,SAVE_KEY),step);assert.equal(await page.locator('.opening-line br').count(),2);
+        for(let step=0;step<4;step++)for(let line=0;line<3;line++){
+            const current=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),SAVE_KEY);assert.equal(current.openingStep,step);assert.equal(current.openingLine,line);assert.equal(current.shots,3);assert.equal(current.prepared,0);assert.equal(await page.locator('.opening-line br').count(),0);assert.ok((await page.locator('.opening-line').innerText()).length<=22,'Only one short sentence is shown');
             assert.equal(await page.locator('.camp-intro').getAttribute('data-typing'),'false','Reduced motion shows the whole line immediately');
+            assert.equal(await page.locator('.wake-lids').count(),step===0&&line===0?1:0,'The waking animation only belongs to the first sentence');
             assert.deepEqual(await page.locator('.game-cover>.world-svg').evaluate(e=>({art:e.outerHTML,rect:JSON.stringify(e.getBoundingClientRect())})),camp);
-            assert.ok(await page.locator('.camp-intro-controls').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight));await page.screenshot({path:`${output}/juice-opening-${step}-${width}.png`});await page.locator('[data-action="opening-next"]').click();
+            assert.ok(await page.evaluate(()=>{const fire=document.querySelector('.camp-fire').getBoundingClientRect(),panel=document.querySelector('.camp-intro').getBoundingClientRect();return fire.top>0&&fire.bottom<panel.top-5&&panel.height<innerHeight*.3&&document.documentElement.scrollWidth<=innerWidth;}),'The whole campfire stays above the small dialogue');
+            assert.ok(await page.locator('.camp-intro-controls').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight));if(line===2)await page.screenshot({path:`${output}/sentence-${step}-${width}-${height}.png`});
+            if(step===1&&line===1&&width===390&&height===667){await page.reload();const restored=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),SAVE_KEY);assert.equal(restored.openingStep,step);assert.equal(restored.openingLine,line);}
+            await (line===0?page.locator('.opening-line'):page.locator('[data-action="opening-next"]')).click();
         }
         assert.ok((await page.locator('.dock-heading').innerText()).includes('きみのもちもの'));
         assert.deepEqual(await page.locator('.prep-world>.world-svg').evaluate(e=>({art:e.outerHTML,rect:JSON.stringify(e.getBoundingClientRect())})),camp,'Preparation must keep the same camp and camera');
+        assert.ok(await page.evaluate(()=>document.querySelector('.camp-fire').getBoundingClientRect().bottom<document.querySelector('.pack-dock').getBoundingClientRect().top-5),'Preparing tools must not cover the campfire');await page.screenshot({path:`${output}/camp-preparation-${width}-${height}.png`});
         assert.ok(!/ポコ|Poco/.test(await page.locator('body').innerText()));assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-        report.playerOpening.push({width,height,solo:true,campContinuous:true,backAndRestore:true});
+        report.playerOpening.push({width,height,solo:true,campContinuous:true,sentences:12,fireVisibleInPreparation:true,backAndRestore:true});
     }
     // Old introduction steps remain valid; an old letter remains historical data.
-    await seed({...freshState(),openingStep:3});await page.locator('[data-action="opening-next"]').click();assert.ok(await page.locator('.pack-dock').isVisible());
+    const legacy={...freshState(),openingStep:3};delete legacy.openingLine;await seed(legacy);for(let n=0;n<3;n++)await page.locator('[data-action="opening-next"]').click();assert.ok(await page.locator('.pack-dock').isVisible());
     const historical={...freshState(),phase:'reply',stage:2,prepared:3,bag:items(),cleared:[true,true,true],progress:[2,2,2],reply:'前の旅の手紙です。ポコより',replySource:'ai'};delete historical.replyAuthor;
     await seed(historical);assert.equal(await page.locator('h1').innerText(),'前の冒険の手紙');assert.equal(await page.locator('.received').innerText(),historical.reply);
     await page.setViewportSize({width:390,height:844});await page.emulateMedia({reducedMotion:'no-preference'});await seed({...freshState(),openingStep:0});
     await page.waitForTimeout(150);const letters=await page.locator('.opening-line .type-char').evaluateAll(elements=>({total:elements.length,visible:elements.filter(e=>Number(getComputedStyle(e).opacity)>.9).length}));assert.ok(letters.visible>0&&letters.visible<letters.total,'Letters appear gradually without moving the paragraph');
     const beforeReveal=await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY);await page.locator('[data-action="opening-next"]').click();assert.equal(await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY),beforeReveal,'First tap reveals without advancing');assert.equal(await page.locator('.camp-intro').getAttribute('data-typing'),'false');
-    await page.locator('[data-action="opening-next"]').click();assert.equal(await page.locator('.camp-intro').getAttribute('data-typing'),'true');await page.locator('.opening-line').click();assert.equal(await page.locator('.camp-intro').getAttribute('data-typing'),'false');
+    await page.locator('[data-action="opening-next"]').click();assert.equal(await page.locator('.camp-intro').getAttribute('data-typing'),'true');await page.locator('.opening-line').click();assert.equal(await page.locator('.camp-intro').getAttribute('data-typing'),'false');assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).openingLine,SAVE_KEY),1);await page.locator('.opening-line').click();assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).openingLine,SAVE_KEY),2);assert.equal(await page.locator('.camp-intro').getAttribute('data-typing'),'true');
     await page.locator('[data-action="opening-back"]').click();assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).openingStep,SAVE_KEY),0);await page.locator('[data-action="opening-skip"]').click();await page.waitForTimeout(150);assert.equal(await page.locator('.type-char').count(),0);assert.ok(await page.locator('.pack-dock').isVisible());
-    await seed({...freshState(),openingStep:2});await page.waitForFunction(()=>document.querySelector('.camp-intro')?.dataset.typing==='false',null,{timeout:6500});assert.equal(await page.locator('[data-action="opening-next"]').innerText(),'森の奥を見つめる');
+    await seed({...freshState(),openingStep:2});await page.waitForFunction(()=>document.querySelector('.camp-intro')?.dataset.typing==='false',null,{timeout:6500});assert.equal(await page.locator('[data-action="opening-next"]').innerText(),'つづきを読む');assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).openingLine,SAVE_KEY),0);
     await page.locator('[data-action="reset"]').click();await page.locator('[data-action="confirm-reset"]').click();assert.ok(await page.locator('[data-action="start"]').isVisible());assert.equal(await page.locator('.type-char').count(),0);await page.emulateMedia({reducedMotion:'reduce'});
     report.typewriter={gradual:true,tapToReveal:true,backAndSkipCancel:true,naturalCompletion:true,reducedMotion:true};
     for(const [width,height] of [[320,568],[390,844],[768,1024],[1440,900]]){
@@ -56,7 +61,7 @@ try{
         for(let stage=0;stage<3;stage++){
             const state={...freshState(),phase:stage===0?'prep':'play',stage:stage-1,prepared:3,shots:0,bag:items(),cleared:[0,1,2].map(i=>i<stage),progress:[0,1,2].map(i=>i<stage?2:0)};
             if(stage>0)state.log=[{stage:stage-1,word:stage===1?'ハサミ':'懐中電灯',target:stage===1?'つる':'暗い道',verb:stage===1?'切る':'照らす',outcome:'success',source:'test',effect:'keep',sentence:'きみは道をひらいた。',toolUse:stage===1?'きみはハサミの刃で、つるを切って取っ手を自由にした。':'きみは懐中電灯で暗い道の足元を照らした。',narrative:stage===1?'石の門が開いた。':'細い道を安全に通れるようになった。'}];
-            await seed(state);await page.locator(`[data-action="${stage===0?'depart':'next'}"]`).click();assert.equal(await page.locator('#overlay[open]').count(),0,'A brief transition leaves the world visible');
+            await seed(state);if(stage===0)assert.ok(await page.evaluate(()=>document.querySelector('.camp-fire').getBoundingClientRect().bottom<document.querySelector('.pack-dock').getBoundingClientRect().top-5),'The fire stays visible with a packed bag too');await page.locator(`[data-action="${stage===0?'depart':'next'}"]`).click();assert.equal(await page.locator('#overlay[open]').count(),0,'A brief transition leaves the world visible');
             assert.equal(await page.locator('.journey-story').count(),1);assert.ok((await page.locator('.photo-reward').innerText()).includes('残り1回'));assert.ok((await page.locator('.photo-lesson').innerText()).includes('持ち越せる'));
             if(stage>0){assert.equal(await page.locator('.journey-action').innerText(),state.log.at(-1).toolUse);assert.ok((await page.locator('.journey-clear').innerText()).includes(SCENES[stage-1].title));}
             assert.ok(await page.locator('.journey-controls').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight),'Transition buttons stay visible');await page.screenshot({path:`${output}/journey-${stage+1}-${width}.png`});
