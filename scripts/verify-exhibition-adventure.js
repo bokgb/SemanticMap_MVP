@@ -92,7 +92,7 @@ try{
     await page.setViewportSize({width:1440,height:1000});await seed(play());await choose('tablet','調べる');await page.screenshot({path:out+'/07-desktop.png',fullPage:true});await within();
     // Cancellation cannot store a late result, and an actual timer expiry uses fallback.
     apiMode='slow';const before=await save();await click('judge');await page.locator('.transfer').waitFor();await click('close');await page.waitForTimeout(100);assert.deepEqual((await save()).log,before.log);
-    await page.clock.install();await click('judge');await page.locator('.transfer').waitFor();await page.clock.fastForward(12500);await page.locator('#overlay[open][data-outcome="partial"]').waitFor();assert.equal((await save()).log.at(-1).source,'fallback');await click('close');await page.clock.resume();
+    await page.clock.install();await click('judge');await page.locator('.transfer').waitFor();await page.clock.fastForward(20500);await page.locator('#overlay[open][data-outcome="partial"]').waitFor();assert.equal((await save()).log.at(-1).source,'fallback');await click('close');await page.clock.resume();
     apiMode='failure';await click('judge');await page.locator('#overlay[open][data-outcome="failure"]').waitFor();await click('close');await click('assist');assert.ok((await save()).cleared[0]);
     // Reset while a request is pending, then reload: no stale response or old photos.
     await click('next');await choose('monster','渡す');apiMode='slow';await click('judge');await page.locator('.transfer').waitFor();await page.locator('#overlay [data-action="close"]').first().click();await click('reset');await click('confirm-reset');assert.equal(await save(),null);

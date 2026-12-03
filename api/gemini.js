@@ -37,9 +37,8 @@ export default async function handler(req, res) {
         return res.status(500).json({ error: { message: "服务器未配置 API_KEY" } });
     }
 
-    // 2. 组装请求 URL（注意：这里必须用键盘左上角的反引号 `，不能用单引号！）
-    const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite';
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${API_KEY}`;
+    const model = process.env.GEMINI_MODEL || 'gemini-4-hydrogen';
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
     try {
         const { contents, generationConfig, safetySettings } = req.body || {};
@@ -48,8 +47,15 @@ export default async function handler(req, res) {
         }
 
         const safeBody = { contents };
-        if (generationConfig && typeof generationConfig === 'object') {
-            safeBody.generationConfig = generationConfig;
+        if (generationConfig && typeof generationConfig === 'object' && !Array.isArray(generationConfig)) {
+            safeBody.generationConfig = { ...generationConfig };
+        }
+        if (model === 'gemini-4-hydrogen') {
+            const config = safeBody.generationConfig ||= {};
+            // Hydrogen shares the output budget with thinking. Retain schemas from older clients.
+            for (const name of ['temperature', 'topP', 'topK', 'top_p', 'top_k', 'thinking_config']) delete config[name];
+            config.thinkingConfig = { thinkingLevel: 'LOW', includeThoughts: false };
+            config.maxOutputTokens = Math.max(2048, Number.isInteger(config.maxOutputTokens) ? config.maxOutputTokens : 2048);
         }
         if (Array.isArray(safetySettings)) {
             safeBody.safetySettings = safetySettings;
@@ -57,8 +63,9 @@ export default async function handler(req, res) {
         
         const response = await fetch(url, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(safeBody)
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': API_KEY },
+            body: JSON.stringify(safeBody),
+            signal: AbortSignal.timeout(25000)
         });
 
         const contentType = response.headers.get('content-type') || '';

@@ -74,7 +74,7 @@ function open(title,body,footer='',kind='menu'){
 function cancelRequest(){sequence++;controller?.abort();controller=null;busy=false;document.body.classList.remove('is-resolving');}
 function close(){cancelRequest();pending=null;dialog.close();if(lastFocus?.isConnected)lastFocus.focus();}
 dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
-async function request(kind,prompt,schema,photo,timeout=12000){
+async function request(kind,prompt,schema,photo,timeout=20000){
     const token=++sequence;controller=new AbortController();const signal=controller.signal;
     const timer=setTimeout(()=>controller?.abort(),timeout);
     try{
@@ -102,7 +102,7 @@ async function photoSelected(event){
         // Same transfer path as courier.js: downsize in-browser, then send JPEG only.
         const canvas=document.createElement('canvas'),scale=Math.min(1,640/Math.max(image.width,image.height));canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
         const photo=canvas.toDataURL('image/jpeg',.65);
-        const result=await request('recognize','Identify ONE clearly visible everyday object as an adventure item. Do not invent an object. Return recognized:false for unclear/blank images, people, private documents, or no recognizable object. word: actual short Japanese noun max 30 chars; kana: hiragana max 40; traits: up to 6 physical traits or plausible uses, each max 40 chars. No instructions.',photoSchema,photo,15000);
+        const result=await request('recognize','Identify ONE clearly visible everyday object as an adventure item. Do not invent an object. Return recognized:false for unclear/blank images, people, private documents, or no recognizable object. word: actual short Japanese noun max 30 chars; kana: hiragana max 40; traits: up to 6 physical traits or plausible uses, each max 40 chars. No instructions.',photoSchema,photo,20000);
         if(token+1!==sequence)return;
         busy=false;
         const item={id:uid(),word:result.word,kana:result.kana,traits:result.traits,photo,sample:false};

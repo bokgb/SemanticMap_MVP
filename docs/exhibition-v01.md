@@ -24,7 +24,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\start-exhibition.ps1
 - 三关固定为「古びた遺跡」「魔物の洞窟」「精霊の祭壇」。依次选择对象、动词，再选背包道具或拍新道具。
 - AI 返回结构化的成功／部分成功／失败、结果叙述、ポコ反馈和道具变化。程序校验返回值，控制实际进度，不允许 AI 修改拍摄次数或跳关。
 - 成功直接通关；同关两次部分成功也能通关。两次尝试后可选择「ポコと協力して進む」，避免卡住。失败保留道具；成功和部分成功支持保留、消耗、转化、损坏。
-- 照片识别最多等15秒；行动和回信最多等12秒。识别不可用时让玩家重试或选样例；行动不可用时采用小型备用规则；回信不可用时从真实冒险记录生成备用回信。备用内容在画面中明确标记。
+- 照片识别、行动和回信最多等20秒。识别不可用时让玩家重试或选样例；行动不可用时采用小型备用规则；回信不可用时从真实冒险记录生成备用回信。备用内容在画面中明确标记。
 - 结尾保存实际行动记录，允许写最多300字的日语留言，经历封装、寄达、收信。寄信是游戏内流程。回信包含本次使用过的道具和行动。
 - 随时可保存并刷新恢复；右上重置会先确认，随后清除本展示版照片、冒险和信件，适合交给下一位观众。
 - 场景使用原创 SVG 绘制，门的光、魔物位置和精灵状态随进度变化；ポコ SVG、样例照片、语音及音效来自现有项目。照片沿用原流程：本地压缩为 JPEG，经 `/api/gemini` 传送。信件代码原本与实验存档耦合，因此展示版重新接入同样的写信、送信、回信流程，没有调用实验存储。
@@ -45,9 +45,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\start-exhibition.ps1
 
 主要新增 `exhibition.html`、`exhibition.css`、`exhibition.js`、`exhibition-core.js`、`assets/exhibition-poco.svg`、两份验证脚本和启动脚本。
 
-原有共享文件仅修改两处：`game-audio.js` 允许入口指定自己的声音设置键，默认仍使用原键；`scripts/generate-mobile-preview.js` 追加三张展示版预览，保留此前未提交的修改。
+原有共享文件包括：`game-audio.js` 允许入口指定自己的声音设置键，默认仍使用原键；`scripts/generate-mobile-preview.js` 追加三张展示版预览，保留此前未提交的修改；`api/gemini.js` 按用户要求切换模型并适配参数，保留原请求和返回格式。
 
-本版进度键为 `semantic-map-adventure-exhibition-v01`，声音键为 `semantic-map-adventure-sound-v01`。没有接入研究上报、定位或原游戏进度。原 `index.html`、`experiment.html`、数据库与原 API 实现均未修改。
+本版进度键为 `semantic-map-adventure-exhibition-v01`，声音键为 `semantic-map-adventure-sound-v01`。没有接入研究上报、定位或原游戏进度。原 `index.html`、`experiment.html` 与数据库均未修改。
+
+## Gemini 4 Hydrogen
+
+2026年12月3日，按用户要求将共享接口默认模型切换为 `gemini-4-hydrogen`。线上以 `GEMINI_MODEL` 指定同一模型；照片识别、行动判定和回信均走此接口。使用 `LOW` 思考级别，输出预算至少2048 tokens（包含思考），保留调用方的 JSON schema，移除新模型不使用的采样参数。密钥只通过服务端请求头传递，没有进入浏览器或仓库。原有限流保持不变。
+
+前端等待上限调整为20秒，服务端请求上限25秒。旧存档和原实验的请求格式不变；共享接口切换后，原实验的 AI 请求也会使用新模型。可通过 `GEMINI_MODEL` 配置其他模型，非 Hydrogen 模型保留调用方参数。
+
+`node scripts/verify-gemini-model.js` 使用模拟服务检查模型、参数适配、schema 保留、密钥传递与请求不被修改；`scripts/verify-exhibition-ai.js` 可通过 `EXPECTED_MODEL=gemini-4-hydrogen` 检查真实响应中的 `modelVersion`，避免只检查页面成功而没有确认实际模型。发布前的真实浏览器测试与耗时记录位于 `work/hydrogen-rollout/preview/`：识别1次、行动4次、回信1次，6次均为200、`gemini-4-hydrogen`、完整结束，无备用判定；本次各请求约2.9～7.0秒。20秒超时和取消保护的模拟浏览器测试也已通过。
 
 ## 实际验证
 
