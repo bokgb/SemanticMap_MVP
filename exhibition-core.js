@@ -45,6 +45,7 @@ export function validateJudgment(r,context) {
     if(!r||!['success','partial','failure'].includes(r.outcome)||!['keep','consume','transform','damage'].includes(r.itemEffect)||typeof r.narrative!=='string'||!r.narrative.trim()||r.narrative.length>240||typeof r.poco!=='string'||!r.poco.trim()||r.poco.length>120||typeof r.newName!=='string'||r.newName.length>30)throw Error('Invalid judgment');
     if(['transform','damage'].includes(r.itemEffect)&&!r.newName.trim())throw Error('Missing transformed name');
     if(context&&(typeof r.toolUse!=='string'||!r.toolUse.trim()||r.toolUse.length>120||!r.toolUse.includes(context.word)||!r.toolUse.includes(context.target)))throw Error('Missing tool or target in action');
+    if(context&&/ダンベル|哑铃/.test(context.word)&&!/(光|反射)/.test((context.traits||[]).join(' '))&&/照ら|発光|光を出/.test(r.toolUse+' '+r.narrative))throw Error('The photographed weight is not a light source');
     return r;
 }
 export function applyJudgment(s,{target,verb,itemId},r,source) {

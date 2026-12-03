@@ -31,6 +31,7 @@ const play=()=>{const s=prep();assert.ok(enterStage(s));return s;};
     assert.equal(restoreState('{bad'),null);assert.equal(restoreState(JSON.stringify({...s,shots:-1})),null);
     assert.throws(()=>validateJudgment({...judgment(),outcome:'win'}));assert.throws(()=>validateJudgment(judgment('success','transform')));
     assert.throws(()=>validateJudgment(judgment(),{word:'ダンベル',target:'つる'}),'Generic verdicts must not hide the photographed item');
+    assert.throws(()=>validateJudgment({...judgment(),toolUse:'ダンベルでつるを動かし、石碑を照らした。'},{word:'ダンベル',target:'つる',traits:['重い','硬い']}),'A weight must not be invented as a light source');
     const weighted=play();weighted.bag[0].word='ダンベル';weighted.bag[0].traits=['重い','硬い'];
     const pull={target:'vines',verb:'動かす',itemId:weighted.bag[0].id};const weightResult=fallbackJudgment(weighted,pull);
     validateJudgment(weightResult,{word:'ダンベル',target:'つる'});assert.match(weightResult.toolUse,/重り/);assert.equal(weightResult.outcome,'partial');
