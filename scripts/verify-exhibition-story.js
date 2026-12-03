@@ -62,12 +62,16 @@ try{
             const state={...freshState(),phase:stage===0?'prep':'play',stage:stage-1,prepared:3,shots:0,bag:items(),cleared:[0,1,2].map(i=>i<stage),progress:[0,1,2].map(i=>i<stage?2:0)};
             if(stage>0)state.log=[{stage:stage-1,word:stage===1?'ハサミ':'懐中電灯',target:stage===1?'つる':'暗い道',verb:stage===1?'切る':'照らす',outcome:'success',source:'test',effect:'keep',sentence:'きみは道をひらいた。',toolUse:stage===1?'きみはハサミの刃で、つるを切って取っ手を自由にした。':'きみは懐中電灯で暗い道の足元を照らした。',narrative:stage===1?'石の門が開いた。':'細い道を安全に通れるようになった。'}];
             await seed(state);if(stage===0)assert.ok(await page.evaluate(()=>document.querySelector('.camp-fire').getBoundingClientRect().bottom<document.querySelector('.pack-dock').getBoundingClientRect().top-5),'The fire stays visible with a packed bag too');await page.locator(`[data-action="${stage===0?'depart':'next'}"]`).click();assert.equal(await page.locator('#overlay[open]').count(),0,'A brief transition leaves the world visible');
-            assert.equal(await page.locator('.journey-story').count(),1);assert.ok((await page.locator('.photo-reward').innerText()).includes('残り1回'));assert.ok((await page.locator('.photo-lesson').innerText()).includes('持ち越せる'));
-            if(stage>0){assert.equal(await page.locator('.journey-action').innerText(),state.log.at(-1).toolUse);assert.ok((await page.locator('.journey-clear').innerText()).includes(SCENES[stage-1].title));}
-            assert.ok(await page.locator('.journey-controls').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight),'Transition buttons stay visible');await page.screenshot({path:`${output}/journey-${stage+1}-${width}.png`});
+            assert.equal(await page.locator('.photo-reward, .photo-lesson, [data-action="journey-camera"], .photo-nudge').count(),0,'Entering never promotes another photo');
             const entered=await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY);
-            if(stage===0&&width===390){const chooser=page.waitForEvent('filechooser');await page.locator('[data-action="journey-camera"]').click();await (await chooser).setFiles([]);}else await page.locator('[data-action="journey-continue"]').click();
-            assert.equal(await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY),entered,'Continuing or cancelling the camera must not award or spend another shot');assert.equal(await page.locator('.journey-story').count(),0);
+            assert.equal(JSON.parse(entered).shots,1,'The normal stage credit is still awarded');
+            if(stage>0){
+                assert.equal(await page.locator('.journey-story').count(),1);assert.equal(await page.locator('.journey-action').innerText(),state.log.at(-1).toolUse);assert.ok((await page.locator('.journey-clear').innerText()).includes(SCENES[stage-1].title));
+                assert.ok(await page.locator('.journey-controls').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight),'Transition buttons stay visible');await page.screenshot({path:output+'/journey-'+(stage+1)+'-'+width+'.png'});
+                await page.locator('[data-action="journey-continue"]').click();
+            }else assert.equal(await page.locator('.journey-story').count(),0,'The first departure opens the ruins directly');
+            assert.equal(await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY),entered,'Continuing must not award or spend another shot');assert.equal(await page.locator('.journey-story').count(),0);
+            if(width<780)assert.ok(await page.locator('.control-dock').evaluate(e=>e.getBoundingClientRect().height<190),'Idle exploration has no tall blank panel');
             assert.equal(await page.locator('.scene-problem').innerText(),SCENES[stage].arrival);assert.ok(SCENES[stage].arrival.length<=40);
             const saved=await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY);
             await page.locator('[data-action="photo-help"]').click();assert.ok((await page.locator('#overlay-body').innerText()).includes('残り1回'));assert.ok(await page.locator('#overlay [data-action="camera"]').isEnabled());await close();
@@ -77,7 +81,7 @@ try{
                 assert.equal(await page.locator('.target-discovery').count(),0);
                 await page.locator(`[data-action="target"][data-id="${target.id}"]`).click();
                 assert.equal(await page.locator('.target-discovery').innerText(),target.detail);assert.ok(target.detail.length<=45);
-                assert.equal(await page.locator('#overlay[open]').count(),0);assert.equal(await page.locator('[data-action="verb"]').count(),0);
+                assert.equal(await page.locator('#overlay[open]').count(),0);assert.equal(await page.locator('[data-action="verb"]').count(),0);assert.equal(await page.locator('.photo-nudge, #adventure .capture-row').count(),0,'Inspecting alone does not promote new tools');
                 assert.ok(await page.locator('.scene-art').evaluate(e=>e.getBoundingClientRect().height>=innerHeight*.4));
                 assert.ok(await page.locator('.help-row').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight),'Exploration controls stay in view');
                 await page.screenshot({path:`${output}/discovery-${target.id}-${width}.png`});await page.locator('[data-action="rechoose"]').click();
@@ -93,7 +97,7 @@ try{
             }
             await page.reload();assert.equal(await page.locator('#overlay[open]').count(),0,'Reload preserves progress without forcing the arrival again');
             assert.equal(await page.locator('.journey-story').count(),0,'Reload must not replay the transition or award another photo');
-            report.scenes.push({stage,width,height,shortJourney:true,photoLesson:true,discoveries:SCENES[stage].targets.length,reopenWithoutRequest:true});
+            report.scenes.push({stage,width,height,directFirstArrival:stage===0,photoPromptDeferred:true,discoveries:SCENES[stage].targets.length,reopenWithoutRequest:true});
         }
     }
     const photo=await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=240;canvas.height=180;const c=canvas.getContext('2d');c.fillStyle='#eee5c9';c.fillRect(0,0,240,180);c.fillStyle='#35483e';c.fillRect(50,80,140,20);c.fillRect(35,45,30,90);c.fillRect(175,45,30,90);return canvas.toDataURL('image/jpeg');});
@@ -109,10 +113,25 @@ try{
             assert.equal(await page.locator('.vines-moved').count(),result==='failure'?0:1,'Moving vines or using a weight must change the visible vines');
             if(!longResponse)assert.ok((await page.locator('.result-story').innerText()).length<=85);
             await page.locator('#overlay-body').evaluate(e=>e.scrollTop=e.scrollHeight);await controls();await page.locator('#overlay-body').evaluate(e=>e.scrollTop=0);await page.screenshot({path:`${output}/result-${result}${longResponse?'-long':''}-${width}.png`});await close();
+            assert.equal(await page.locator('.photo-nudge').count(),result==='failure'?1:0,'Only a blocked attempt suggests another photo');
+            if(result==='failure'&&width===390){const before=await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY),chooser=page.waitForEvent('filechooser');await page.locator('.photo-nudge [data-action="camera"]').click();await(await chooser).setFiles([]);assert.equal(await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY),before,'Cancelling a contextual photo keeps the credit and progress');await page.screenshot({path:output+'/blocked-'+width+'.png'});}
             if(result!=='success'){const saved=await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY),last=JSON.parse(saved).log.at(-1);await page.locator('[data-action="rechoose"]').click();await page.locator('[data-action="rechoose"]').click();assert.ok((await page.locator('.scene-problem').textContent()).includes(longResponse?'この場所に変化を残している':last.narrative));await page.locator('#adventure [data-action="scene"]').click();assert.ok((await page.locator('.scene-recap').innerText()).includes(last.narrative));await page.locator('.scene-memory summary').click();await page.locator('#overlay-body').evaluate(e=>e.scrollTop=e.scrollHeight);await controls();await close();assert.equal(await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY),saved);}
             report.results.push({outcome:result,width,height,longResponse});
         }
     }
+    await page.emulateMedia({reducedMotion:'reduce'});await page.setViewportSize({width:390,height:667});
+    for(const shots of [1,0]){
+        await seed({...freshState(),phase:'play',stage:0,prepared:3,shots,bag:[{...SAMPLES[1],id:'bread',sample:true},{...SAMPLES[0],id:'pen',sample:true}]});
+        assert.equal(await page.locator('.photo-nudge').count(),0);
+        await page.locator('[data-action="target"][data-id="vines"]').click();assert.equal(await page.locator('.photo-nudge').count(),0);
+        await page.locator('[data-action="item"][data-id="bread"]').click();assert.equal(await page.locator('[data-action="verb"]').count(),0);assert.equal(await page.locator('.photo-nudge').count(),shots?1:0,'No matching action prompts a photo only if credit remains');
+        await page.screenshot({path:output+'/unmatched-'+shots+'.png'});
+        assert.ok(await page.locator('.help-row').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight));
+        await page.locator('.tool-actions [data-action="rechoose"]').click();await page.locator('[data-action="target"][data-id="tablet"]').click();await page.locator('[data-action="item"][data-id="pen"]').click();
+        assert.ok(await page.locator('[data-action="verb"]').count());assert.equal(await page.locator('.photo-nudge').count(),0,'A different usable plan hides the prompt');
+        assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).shots,SAVE_KEY),shots);
+    }
+    report.contextualPhotoHint={freshArrival:false,failure:true,unmatchedTool:true,partial:false,success:false,noCredit:false,cancelPreservesState:true};
     assert.deepEqual(report.errors,[]);report.passed=true;
 }catch(error){report.passed=false;report.failure=error.message;process.exitCode=1;}
 finally{await browser.close();await fs.writeFile(output+'/report.json',JSON.stringify(report,null,2));}

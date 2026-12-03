@@ -82,7 +82,8 @@ try{
         await page.locator(`[data-action="verb"][data-verb="${verb}"]`).click();
         assert.ok(await page.locator('[data-action="judge"]').isEnabled());
     };
-    const addSample=async index=>{await click('samples');await page.locator(`[data-action="sample"][data-index="${index}"]`).click();await click('store');};
+    const openSamples=async()=>{if(!await page.locator('[data-action="samples"]').count())await click('photo-help');await click('samples');};
+    const addSample=async index=>{await openSamples();await page.locator(`[data-action="sample"][data-index="${index}"]`).click();await click('store');};
     const within=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'No horizontal overflow');
     await page.goto(base+'/exhibition.html');await page.locator('[data-action="start"]').waitFor();
     await page.evaluate(()=>{localStorage.setItem('kotoba-hunter-progress-v1','experiment-sentinel');localStorage.setItem('kotoba-hunter-sound-v1','off');localStorage.setItem('research-sentinel','keep');});
@@ -101,8 +102,8 @@ try{
     await click('judge');await page.locator('#overlay[open][data-outcome="partial"]').waitFor();await click('close');assert.ok((await save()).cleared[0]);await click('next');assert.equal((await save()).shots,2);
     await choose('monster','渡す');await click('rechoose');await addSample(3);assert.equal(await page.locator('[data-action="judge"]').isEnabled(),false);await click('rechoose');await addSample(4);assert.equal((await save()).bag.length,5);assert.equal((await save()).shots,0);
     await choose('monster','渡す',1);apiMode='success';await click('judge');await page.locator('#overlay[open][data-outcome="success"]').waitFor();await click('close');await click('next');assert.equal((await save()).shots,1);
-    await choose('memory','書く');await click('rechoose');await click('samples');await page.locator('[data-action="sample"][data-index="0"]').click();await page.getByText('バッグがいっぱいです。入れ替える道具を選んでね。').waitFor();await click('close');assert.equal((await save()).shots,1);
-    await click('samples');await page.locator('[data-action="sample"][data-index="0"]').click();await page.locator('[data-action="replace"]').first().click();assert.equal((await save()).shots,0);assert.equal((await save()).bag.length,5);
+    await choose('memory','書く');await click('rechoose');await openSamples();await page.locator('[data-action="sample"][data-index="0"]').click();await page.getByText('バッグがいっぱいです。入れ替える道具を選んでね。').waitFor();await click('close');assert.equal((await save()).shots,1);
+    await openSamples();await page.locator('[data-action="sample"][data-index="0"]').click();await page.locator('[data-action="replace"]').first().click();assert.equal((await save()).shots,0);assert.equal((await save()).bag.length,5);
     await choose('memory','書く');await within();await page.screenshot({path:out+'/04-altar-action.png',fullPage:true});
     apiMode='bad';await click('judge');await page.locator('#overlay[open][data-outcome="success"]').waitFor();assert.equal((await save()).log.at(-1).source,'fallback');await click('close');await click('next');await click('write');
     await page.locator('#letter-message').fill('パンを渡したら友だちになれて、楽しかった！');await page.reload();await page.locator('#letter-message').waitFor();assert.ok((await page.locator('#letter-message').inputValue()).includes('友だち'));

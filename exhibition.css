@@ -65,3 +65,6 @@ dialog[data-kind=result]{margin:auto auto max(12px,env(safe-area-inset-bottom));
 @media(max-height:650px) and (max-width:779px){.with-opening .camp-embers{bottom:47%}}
 .camp-art+.world-moon{display:none}.camp-intro{cursor:pointer}.camp-firelight{top:15%;bottom:26%}.with-opening .camp-embers{bottom:40%}
 @media(max-height:650px) and (max-width:779px){.with-opening .camp-embers{bottom:40%}}
+
+/* Exploration takes only the room its current choice needs. */
+.view-play .control-dock{min-height:0}.control-dock.exploring .scene-problem{padding:5px 0 7px}.photo-nudge{display:flex;align-items:center;gap:12px;margin-top:12px;padding-top:10px;border-top:1px dashed #b9b895}.photo-nudge p{flex:1;font-size:.76rem;line-height:1.6;color:#657556;text-wrap:pretty}.photo-nudge-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;flex-shrink:0;padding:7px 12px;border:1px solid #8e9875;border-radius:5px;background:#f7edcf;color:#435d43;font-size:.8rem}.photo-nudge-button svg{width:19px;height:19px}
