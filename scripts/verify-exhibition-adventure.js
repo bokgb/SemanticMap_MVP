@@ -73,6 +73,7 @@ try{
     const click=async a=>{const modal=page.locator(`#overlay[open] [data-action="${a}"]`);await (await modal.count()?modal:page.locator(`[data-action="${a}"]`)).first().click();};
     const seed=async s=>{await page.evaluate(({key,s})=>localStorage.setItem(key,JSON.stringify(s)),{key:SAVE_KEY,s});await page.reload();await page.locator('h1').waitFor();};
     const choose=async(target,verb,index=0)=>{
+        if(await page.locator('[data-action="journey-continue"]').count())await click('journey-continue');
         if(await page.locator('#overlay[open][data-kind="arrival"]').count())await click('close');
         await page.locator(`[data-action="target"][data-id="${target}"]`).click();
         assert.equal(await page.locator('[data-action="verb"]').count(),0,'Choose a tool before showing verbs');

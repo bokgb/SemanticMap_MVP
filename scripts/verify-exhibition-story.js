@@ -20,8 +20,8 @@ try{
     await page.goto(base+'/exhibition.html');
     for(const [width,height] of [[320,568],[390,844],[1440,900]]){
         await page.setViewportSize({width,height});await seed(freshState());
-        assert.ok((await page.locator('.cover-title h1').innerText()).includes('きみ'));assert.equal(await page.locator('.cover-poco').count(),0);assert.equal(await page.locator('.cover-photos img').count(),3);
-        await page.locator('.cover-photos img').evaluateAll(images=>Promise.all(images.map(image=>image.decode())));await page.screenshot({path:`${output}/player-cover-${width}.png`});
+        assert.ok((await page.locator('.cover-title h1').innerText()).includes('きみ'));assert.equal(await page.locator('.cover-poco, .cover-photos, .viewfinder, .game-cover img').count(),0);
+        assert.ok(await page.locator('.cover-start>.primary').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight));await page.screenshot({path:`${output}/player-cover-${width}.png`});
         await page.locator('[data-action="start"]').click();assert.equal(await page.locator('.speaker-tab').innerText(),'語り手');assert.equal(await page.locator('.opening-poco').count(),0);
         await page.locator('[data-action="opening-next"]').click();assert.equal(await page.locator('.speaker-tab').innerText(),'旅の仲間 ポコ');assert.ok((await page.locator('.opening-line').innerText()).includes('ついていってもいい'));
         await page.locator('[data-action="opening-next"]').click();assert.equal(await page.locator('.speaker-tab').innerText(),'語り手');assert.ok((await page.locator('.opening-line').innerText()).includes('きみが決める'));assert.equal(await page.locator('.opening-poco').count(),0);
@@ -33,9 +33,17 @@ try{
         await page.setViewportSize({width,height});
         for(let stage=0;stage<3;stage++){
             const state={...freshState(),phase:stage===0?'prep':'play',stage:stage-1,prepared:3,shots:0,bag:items(),cleared:[0,1,2].map(i=>i<stage),progress:[0,1,2].map(i=>i<stage?2:0)};
-            await seed(state);await page.locator(`[data-action="${stage===0?'depart':'next'}"]`).click();assert.equal(await page.locator('#overlay[open]').count(),0,'Arriving must show the playable picture without a reading gate');
+            if(stage>0)state.log=[{stage:stage-1,word:stage===1?'ハサミ':'懐中電灯',target:stage===1?'つる':'暗い道',verb:stage===1?'切る':'照らす',outcome:'success',source:'test',effect:'keep',sentence:'きみは道をひらいた。',toolUse:stage===1?'きみはハサミの刃で、つるを切って取っ手を自由にした。':'きみは懐中電灯で暗い道の足元を照らした。',narrative:stage===1?'石の門が開いた。':'細い道を安全に通れるようになった。'}];
+            await seed(state);await page.locator(`[data-action="${stage===0?'depart':'next'}"]`).click();assert.equal(await page.locator('#overlay[open]').count(),0,'A brief transition leaves the world visible');
+            assert.equal(await page.locator('.journey-story').count(),1);assert.ok((await page.locator('.photo-reward').innerText()).includes('残り1回'));assert.ok((await page.locator('.photo-lesson').innerText()).includes('持ち越せる'));
+            if(stage>0){assert.equal(await page.locator('.journey-action').innerText(),state.log.at(-1).toolUse);assert.ok((await page.locator('.journey-clear').innerText()).includes(SCENES[stage-1].title));}
+            assert.ok(await page.locator('.journey-controls').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight),'Transition buttons stay visible');await page.screenshot({path:`${output}/journey-${stage+1}-${width}.png`});
+            const entered=await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY);
+            if(stage===0&&width===390){const chooser=page.waitForEvent('filechooser');await page.locator('[data-action="journey-camera"]').click();await (await chooser).setFiles([]);}else await page.locator('[data-action="journey-continue"]').click();
+            assert.equal(await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY),entered,'Continuing or cancelling the camera must not award or spend another shot');assert.equal(await page.locator('.journey-story').count(),0);
             assert.equal(await page.locator('.scene-problem').innerText(),SCENES[stage].arrival);assert.ok(SCENES[stage].arrival.length<=40);
             const saved=await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY);
+            await page.locator('[data-action="photo-help"]').click();assert.ok((await page.locator('#overlay-body').innerText()).includes('残り1回'));assert.ok(await page.locator('#overlay [data-action="camera"]').isEnabled());await close();
             await page.screenshot({path:`${output}/explore-${stage+1}-${width}.png`});
             await page.waitForTimeout(300);const before=requests;
             for(const target of SCENES[stage].targets){
@@ -51,8 +59,14 @@ try{
             await page.locator('#adventure [data-action="scene"]').click();
             for(const text of [SCENES[stage].lead,SCENES[stage].obstacle,SCENES[stage].clue])assert.ok((await page.locator('.scene-narration').innerText()).includes(text));
             await page.locator('#overlay-body').evaluate(e=>e.scrollTop=e.scrollHeight);await controls();await close();assert.equal(requests,before,'Rereading must not call AI');assert.equal(await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY),saved);
+            if(stage===0&&width===390){
+                await page.locator('[data-action="photo-help"]').click();await page.locator('#overlay [data-action="samples"]').click();await page.locator('[data-action="sample"][data-index="3"]').click();await page.locator('[data-action="store"]').click();
+                const collected=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),SAVE_KEY);assert.equal(collected.shots,0);assert.equal(collected.bag.length,4);assert.equal(collected.bag.at(-1).word,'葉っぱ');
+                await page.locator('[data-action="photo-help"]').click();assert.ok(await page.locator('#overlay [data-action="camera"]').isDisabled());await close();
+            }
             await page.reload();assert.equal(await page.locator('#overlay[open]').count(),0,'Reload preserves progress without forcing the arrival again');
-            report.scenes.push({stage,width,height,noArrivalModal:true,discoveries:3,reopenWithoutRequest:true});
+            assert.equal(await page.locator('.journey-story').count(),0,'Reload must not replay the transition or award another photo');
+            report.scenes.push({stage,width,height,shortJourney:true,photoLesson:true,discoveries:3,reopenWithoutRequest:true});
         }
     }
     const photo=await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=240;canvas.height=180;const c=canvas.getContext('2d');c.fillStyle='#eee5c9';c.fillRect(0,0,240,180);c.fillStyle='#35483e';c.fillRect(50,80,140,20);c.fillRect(35,45,30,90);c.fillRect(175,45,30,90);return canvas.toDataURL('image/jpeg');});

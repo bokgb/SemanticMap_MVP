@@ -28,6 +28,7 @@ try{
     for(const index of [1,2]){await click('samples');await page.locator(`[data-action="sample"][data-index="${index}"]`).click();await click('store');}
     await click('depart');
     for(const [stage,target,verb,index] of [[0,'tablet','調べる',0],[1,'monster','渡す',1],[2,'spirit','渡す',-1]]){
+        if(await page.locator('[data-action="journey-continue"]').count()){await page.screenshot({path:output+`/live-journey-${stage+1}.png`});await click('journey-continue');}
         if(await page.locator('#overlay[open][data-kind="arrival"]').count()){await page.screenshot({path:output+`/live-arrival-${stage+1}.png`});await page.locator('#overlay [data-action="close"]').first().click();}
         await page.locator(`[data-action="target"][data-id="${target}"]`).click();
         const items=page.locator('[data-action="item"]'),timing=await (index<0?items.last():items.nth(index)).evaluate(el=>{const began=performance.now();el.click();return performance.now()-began;});assert.ok(timing<150,'Selecting a tool must not wait for AI');
