@@ -11,7 +11,7 @@ try{
         requests++;const prompt=route.request().postDataJSON().contents[0].parts[0].text;
         if(!prompt.startsWith('Task: judge.'))return route.fulfill({status:503,body:'offline'});
         const narrative=verbose?'つるがぎしりと鳴り、石碑にかかった葉がゆっくりずれていく。ほこりの下に浅い文字の溝が現れ、きみはそこに印を見つけた。門はまだ動かないが、石碑の印を調べれば、開ける仕掛けがわかるかもしれない。':outcome==='failure'?'深くからんだつるは動かない。ダンベルは無事に手元に残った。':outcome==='success'?'つるが外れ、きみが取っ手を回すと石の門が開いた。':'ぎしり。つるがずれ、石碑の文字が現れた。門はまだ動かない。';
-        return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify({outcome,toolUse:'きみはダンベルを重りにしてつるを引っぱり、石碑の前からずらそうとした。',narrative,poco:'きみが重さをかけたところで、つるが動いたね。',itemEffect:'keep',newName:''})}]}}]})});
+        return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify({outcome,toolUse:'きみはダンベルを重りにしてつるを引っぱり、石碑の前からずらそうとした。',narrative,itemEffect:'keep',newName:''})}]}}]})});
     });
     const items=()=>SAMPLES.slice(0,3).map((item,i)=>({...item,id:'story-'+i,sample:true}));
     const seed=async state=>{await page.evaluate(({key,state})=>localStorage.setItem(key,JSON.stringify(state)),{key:SAVE_KEY,state});await page.reload();await page.locator('h1').waitFor();};
@@ -22,13 +22,21 @@ try{
         await page.setViewportSize({width,height});await seed(freshState());
         assert.ok((await page.locator('.cover-title h1').innerText()).includes('きみ'));assert.equal(await page.locator('.cover-poco, .cover-photos, .viewfinder, .game-cover img').count(),0);
         assert.ok(await page.locator('.cover-start>.primary').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight));await page.screenshot({path:`${output}/player-cover-${width}.png`});
-        await page.locator('[data-action="start"]').click();assert.equal(await page.locator('.speaker-tab').innerText(),'語り手');assert.equal(await page.locator('.opening-poco').count(),0);
-        await page.locator('[data-action="opening-next"]').click();assert.equal(await page.locator('.speaker-tab').innerText(),'旅の仲間 ポコ');assert.ok((await page.locator('.opening-line').innerText()).includes('ついていってもいい'));
-        await page.locator('[data-action="opening-next"]').click();assert.equal(await page.locator('.speaker-tab').innerText(),'語り手');assert.ok((await page.locator('.opening-line').innerText()).includes('きみが決める'));assert.equal(await page.locator('.opening-poco').count(),0);
-        await page.screenshot({path:`${output}/player-opening-${width}.png`});
-        await page.locator('[data-action="opening-next"]').click();assert.ok((await page.locator('.opening-line').innerText()).includes('きみが決めて'));await page.locator('[data-action="opening-next"]').click();assert.ok((await page.locator('.dock-heading').innerText()).includes('きみのもちもの'));
-        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));report.playerOpening.push({width,height,playerGoal:true,companionRole:true});
+        const camp=await page.locator('.game-cover>.world-svg').evaluate(e=>({art:e.outerHTML,rect:JSON.stringify(e.getBoundingClientRect())}));
+        await page.locator('[data-action="start"]').click();assert.equal(await page.locator('.camp-intro .narrator-label').innerText(),'語り手');
+        assert.equal(await page.locator('[class*="poco"], .world-companion, [data-id="poco"]').count(),0);assert.ok(!/ポコ|Poco/.test(await page.locator('body').innerText()));
+        assert.deepEqual(await page.locator('.game-cover>.world-svg').evaluate(e=>({art:e.outerHTML,rect:JSON.stringify(e.getBoundingClientRect())})),camp,'Starting must leave the camp and camera unchanged');
+        await page.screenshot({path:`${output}/solo-opening-${width}.png`});
+        await page.locator('[data-action="opening-back"]').click();assert.ok(await page.locator('.cover-title').isVisible());await page.locator('[data-action="start"]').click();await page.reload();assert.ok(await page.locator('.camp-intro').isVisible());
+        await page.locator('[data-action="opening-next"]').click();assert.ok((await page.locator('.dock-heading').innerText()).includes('きみのもちもの'));
+        assert.deepEqual(await page.locator('.prep-world>.world-svg').evaluate(e=>({art:e.outerHTML,rect:JSON.stringify(e.getBoundingClientRect())})),camp,'Preparation must keep the same camp and camera');
+        assert.ok(!/ポコ|Poco/.test(await page.locator('body').innerText()));assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        report.playerOpening.push({width,height,solo:true,campContinuous:true,backAndRestore:true});
     }
+    // Old introduction steps remain valid; an old letter remains historical data.
+    await seed({...freshState(),openingStep:3});await page.locator('[data-action="opening-next"]').click();assert.ok(await page.locator('.pack-dock').isVisible());
+    const historical={...freshState(),phase:'reply',stage:2,prepared:3,bag:items(),cleared:[true,true,true],progress:[2,2,2],reply:'前の旅の手紙です。ポコより',replySource:'ai'};delete historical.replyAuthor;
+    await seed(historical);assert.equal(await page.locator('h1').innerText(),'前の冒険の手紙');assert.equal(await page.locator('.received').innerText(),historical.reply);
     for(const [width,height] of [[320,568],[390,844],[768,1024],[1440,900]]){
         await page.setViewportSize({width,height});
         for(let stage=0;stage<3;stage++){
@@ -66,7 +74,7 @@ try{
             }
             await page.reload();assert.equal(await page.locator('#overlay[open]').count(),0,'Reload preserves progress without forcing the arrival again');
             assert.equal(await page.locator('.journey-story').count(),0,'Reload must not replay the transition or award another photo');
-            report.scenes.push({stage,width,height,shortJourney:true,photoLesson:true,discoveries:3,reopenWithoutRequest:true});
+            report.scenes.push({stage,width,height,shortJourney:true,photoLesson:true,discoveries:SCENES[stage].targets.length,reopenWithoutRequest:true});
         }
     }
     const photo=await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=240;canvas.height=180;const c=canvas.getContext('2d');c.fillStyle='#eee5c9';c.fillRect(0,0,240,180);c.fillStyle='#35483e';c.fillRect(50,80,140,20);c.fillRect(35,45,30,90);c.fillRect(175,45,30,90);return canvas.toDataURL('image/jpeg');});
@@ -75,7 +83,7 @@ try{
         for(const [result,longResponse] of [['failure',false],['partial',false],['success',false],['partial',true]]){
             outcome=result;verbose=longResponse;await seed({...freshState(),phase:'play',stage:0,prepared:3,shots:1,bag:[{id:'weight',word:'ダンベル',kana:'だんべる',traits:['重い','硬い','握れる'],photo}]});
             await page.locator('[data-action="target"][data-id="vines"]').click();await page.locator('[data-action="item"]').click();await page.locator(`[data-verb="${longResponse?'重りにする':'動かす'}"]`).click();await page.locator('[data-action="judge"]').click();await page.locator(`#overlay[data-outcome="${result}"]`).waitFor();
-            assert.equal(await page.locator('#overlay .used-tool-copy>strong').innerText(),'ダンベル');assert.ok((await page.locator('.dm-narration').innerText()).includes('つる'));assert.equal(await page.locator('#overlay .poco-talk, #overlay .story-next').count(),0);
+            assert.equal(await page.locator('#overlay .used-tool-copy>strong').innerText(),'ダンベル');assert.ok((await page.locator('.dm-narration').innerText()).includes('つる'));assert.equal(await page.locator('#overlay .poco-talk, #overlay .story-next').count(),0);assert.ok(!/ポコ|Poco/.test(await page.locator('body').innerText()));
             assert.ok(await page.locator('#overlay').evaluate(e=>e.getBoundingClientRect().height<=innerHeight*.55),'Result leaves the upper scene visible');
             assert.equal(await page.locator('.vines-moved').count(),result==='failure'?0:1,'Moving vines or using a weight must change the visible vines');
             if(!longResponse)assert.ok((await page.locator('.result-story').innerText()).length<=85);

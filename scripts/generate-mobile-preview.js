@@ -22,7 +22,7 @@ try {
 
 const routes = [
   { path: '/exhibition.html', title: '日语展出版 · 冒险开场', readySelector: '[data-action="start"]', adventurePreview:'intro' },
-  { path: '/exhibition.html', title: '日语展出版 · ポコ介绍照片的力量', readySelector: '.opening-dialogue', adventurePreview:'opening' },
+  { path: '/exhibition.html', title: '日语展出版 · 营地中的冒险旁白', readySelector: '.camp-intro', adventurePreview:'opening' },
   { path: '/exhibition.html', title: '日语展出版 · 初始3件道具', readySelector: '[data-action="depart"]', adventurePreview:'prep' },
   { path: '/exhibition.html', title: '日语展出版 · 遗迹与行动组合', readySelector: '.scene-art', adventurePreview:'play' },
   { path: '/', title: '首次进入 · 拍照、音效与定位授权', readySelector: '#courier-dialog.before-play[open]', beforePlay:true, locationPermission:'prompt' },

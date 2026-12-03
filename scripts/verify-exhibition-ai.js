@@ -48,7 +48,8 @@ try{
         await page.screenshot({path:output+`/live-stage-${stage+1}.png`,fullPage:true});await click('next');
     }
     await click('write');await page.locator('#letter-message').fill('ペンやパンが道具になって、楽しかったよ。また冒険しよう！');await click('send');await click('receive');
-    await page.locator('.received').waitFor({timeout:25000});const end=await save();report.replySource=end.replySource;report.reply=end.reply;
+    await page.locator('.received').waitFor({timeout:25000});const end=await save();report.replySource=end.replySource;report.reply=end.reply;report.replyAuthor=end.replyAuthor;
+    assert.equal(end.replyAuthor,'spirit');assert.ok(!/ポコ|Poco/.test(end.reply));assert.ok(/精霊/.test(end.reply));assert.equal(await page.locator('.world-companion, [class*="poco"], [data-id="poco"]').count(),0);
     await page.screenshot({path:output+'/live-reply.png',fullPage:true});await Promise.all(responseReads);assert.equal(end.replySource,'ai');assert.ok(report.stages.every(s=>s.source==='ai'));assert.deepEqual(report.errors,[]);if(process.env.EXPECTED_MODEL)assert.ok(report.apiResponses.every(r=>r.modelVersion===process.env.EXPECTED_MODEL),'Every live request must use the expected model');report.passed=true;
 }catch(error){report.passed=false;report.failure=error.message;process.exitCode=1;}
 finally{await Promise.all(responseReads);await browser.close();await fs.writeFile(output+'/live-ai-report.json',JSON.stringify(report,null,2));}

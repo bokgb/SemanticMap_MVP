@@ -21,7 +21,7 @@ try{
     let active;
     if(!live)await page.route('**/api/gemini',route=>{
         const prompt=route.request().postDataJSON().contents[0].parts[0].text,actions=prompt.startsWith('Task: prepareActions.');
-        const result=actions?{items:JSON.parse(prompt.match(/Data: (.*)$/s)[1]).items.map(item=>({itemId:item.id,actions:{[active.target]:[active.verb]}}))}:{outcome:active.outcome,...(!active.generic?{toolUse:'きみは'+active.toolUse}:{}),narrative:active.narrative,poco:'きみの工夫で、道具の特徴を生かせたね。',itemEffect:active.effect||'keep',newName:active.newName||''};
+        const result=actions?{items:JSON.parse(prompt.match(/Data: (.*)$/s)[1]).items.map(item=>({itemId:item.id,actions:{[active.target]:[active.verb]}}))}:{outcome:active.outcome,...(!active.generic?{toolUse:'きみは'+active.toolUse}:{}),narrative:active.narrative,itemEffect:active.effect||'keep',newName:active.newName||''};
         return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify(result)}]}}]})});
     });
     await page.goto(base+'/exhibition.html');

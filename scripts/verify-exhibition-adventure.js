@@ -7,7 +7,7 @@ const base=process.env.TEST_ORIGIN||'http://127.0.0.1:8000';
 const out='work/exhibition-adventure';await fs.mkdir(out,{recursive:true});
 const reports=[],errors=[];
 const item=(index=0)=>({...SAMPLES[index],traits:[...SAMPLES[index].traits],id:crypto.randomUUID(),sample:true});
-const judgment=(outcome='success',itemEffect='keep',newName='')=>({outcome,itemEffect,newName,narrative:outcome==='failure'?'道はまだ開かない。別の使い方を考えよう。':'道具を使うと、門の仕掛けが動き出した。',poco:'アイデアを試してくれて、ありがとう！'});
+const judgment=(outcome='success',itemEffect='keep',newName='')=>({outcome,itemEffect,newName,narrative:outcome==='failure'?'道はまだ開かない。別の使い方を考えよう。':'道具を使うと、門の仕掛けが動き出した。'});
 const prep=()=>{const s=freshState();s.phase='prep';for(let n=0;n<3;n++)assert.ok(addItem(s,item(n)));return s;};
 const play=()=>{const s=prep();assert.ok(enterStage(s));return s;};
 // Rules: credits, replacement transactions, outcomes, items and help.
@@ -63,7 +63,7 @@ try{
         if(apiMode==='slow')return; // Browser AbortController must end this pending request.
         if(apiMode==='bad')return route.fulfill(response({outcome:'win'}));
         if(apiMode==='unrecognized')return route.fulfill(response({recognized:false,word:'',kana:'',traits:[]}));
-        if(apiMode==='reply')return route.fulfill(response({reply:'冒険の友だちへ\nペンで石碑を調べたことも、パンを魔物に渡したことも、楽しかったね。手紙をありがとう。また一緒に冒険しよう！\nポコより'}));
+        if(apiMode==='reply')return route.fulfill(response({reply:'冒険者のきみへ\nペンで石碑を調べ、パンを魔物に渡した旅のこと、手紙から伝わってきました。きみの工夫が森に残した変化を、大切にしています。\n森の精霊より'}));
         if(apiMode==='photo')return route.fulfill(response({recognized:true,word:'ペン',kana:'ぺん',traits:['書ける','細い'],actions:{gate:['調べる'],tablet:['調べる','なぞる'],vines:['動かす','調べる']}}));
         const data=JSON.parse(lastRequest.contents[0].parts[0].text.match(/Player data: (.*)\. Outcome success/s)[1]);
         return route.fulfill(response({...judgment(apiMode),toolUse:`きみは${data.item.word}を使って${data.target}に「${data.verb}」を試した。`}));

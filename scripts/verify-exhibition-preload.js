@@ -23,7 +23,7 @@ try{
     if(!live)await page.route('**/api/gemini',route=>{
         const prompt=route.request().postDataJSON().contents[0].parts[0].text;
         if(prompt.startsWith('Task: recognize.'))return route.fulfill(response({recognized:true,word:'ペン',kana:'ぺん',traits:['細い','書ける','硬い'],actions:{gate:['調べる'],tablet:['なぞる','書く'],vines:['動かす']}}));
-        if(prompt.startsWith('Task: judge.')){const data=JSON.parse(prompt.match(/Player data: (.*)\. Outcome success/s)[1]);return route.fulfill(response({outcome:'success',itemEffect:'keep',newName:'',toolUse:`きみは${data.item.word}の先で${data.target}の溝をなぞった。`,narrative:'きみの工夫で、門が開いた。',poco:'きみがペン先を使ったところだね。'}));}
+        if(prompt.startsWith('Task: judge.')){const data=JSON.parse(prompt.match(/Player data: (.*)\. Outcome success/s)[1]);return route.fulfill(response({outcome:'success',itemEffect:'keep',newName:'',toolUse:`きみは${data.item.word}の先で${data.target}の溝をなぞった。`,narrative:'きみの工夫で、門が開いた。'}));}
         assert.ok(prompt.startsWith('Task: prepareActions.'));const data=JSON.parse(prompt.match(/Data: (.*)$/s)[1]);
         if(mode==='pending'){held.push({route,data});return;}
         return route.fulfill(response(prepared(data)));
