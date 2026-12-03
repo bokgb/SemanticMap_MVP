@@ -3,21 +3,32 @@ import fs from 'node:fs/promises';
 import {chromium} from '@playwright/test';
 import {SAVE_KEY,SCENES,SAMPLES,freshState} from '../exhibition-core.js';
 const base=process.env.TEST_ORIGIN||'http://127.0.0.1:8000',output='work/exhibition-story';await fs.mkdir(output,{recursive:true});
-const report={scenes:[],results:[],errors:[],realAI:false},browser=await chromium.launch();
+const report={playerOpening:[],scenes:[],results:[],errors:[],realAI:false},browser=await chromium.launch();
 try{
     const page=await browser.newPage({locale:'ja-JP',reducedMotion:'reduce'});page.on('pageerror',e=>report.errors.push(e.message));
     let requests=0,outcome='partial';
     await page.route('**/api/gemini',route=>{
         requests++;const prompt=route.request().postDataJSON().contents[0].parts[0].text;
         if(!prompt.startsWith('Task: judge.'))return route.fulfill({status:503,body:'offline'});
-        const narrative=outcome==='failure'?'つるに重さをかけてみたが、深くからんだ部分は動かない。ポコも横から様子を確かめるが、石碑は隠れたままだ。ダンベルは無事なので、重さのかけ方を変えるか、別の道具の性質を使ってみよう。':outcome==='success'?'つるがぎしりと鳴り、取っ手にかかった部分が少しずつ外れていく。ポコがすかさず取っ手を回すと、石の門が低い音を立てて開いた。門の向こうから風が流れ込み、洞窟へ続く小道が見える。':'つるがぎしりと鳴り、石碑にかかった葉がゆっくりずれていく。ほこりの下に浅い文字の溝が現れ、ポコが顔を近づけた。門はまだ動かないが、石碑の印を調べれば、開ける仕掛けがわかるかもしれない。';
-        return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify({outcome,toolUse:'ダンベルを重りにしてつるを引っぱり、石碑の前からずらそうとした。',narrative,poco:'重さがかかったところを、ぼくもよく見てみるよ。',itemEffect:'keep',newName:''})}]}}]})});
+        const narrative=outcome==='failure'?'つるに重さをかけてみたが、深くからんだ部分は動かない。きみが横から様子を確かめても、石碑は隠れたままだ。ダンベルは無事なので、重さのかけ方を変えるか、別の道具の性質を使ってみよう。':outcome==='success'?'つるがぎしりと鳴り、取っ手にかかった部分が少しずつ外れていく。きみが自由になった取っ手を回すと、石の門が低い音を立てて開いた。門の向こうから風が流れ込み、洞窟へ続く小道が見える。':'つるがぎしりと鳴り、石碑にかかった葉がゆっくりずれていく。ほこりの下に浅い文字の溝が現れ、きみはそこに印を見つけた。門はまだ動かないが、石碑の印を調べれば、開ける仕掛けがわかるかもしれない。';
+        return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify({outcome,toolUse:'きみはダンベルを重りにしてつるを引っぱり、石碑の前からずらそうとした。',narrative,poco:'きみが重さをかけたところで、つるが動いたね。',itemEffect:'keep',newName:''})}]}}]})});
     });
     const items=()=>SAMPLES.slice(0,3).map((item,i)=>({...item,id:'story-'+i,sample:true}));
     const seed=async state=>{await page.evaluate(({key,state})=>localStorage.setItem(key,JSON.stringify(state)),{key:SAVE_KEY,state});await page.reload();await page.locator('h1').waitFor();};
     const controls=async()=>assert.ok(await page.evaluate(()=>{const d=document.querySelector('#overlay'),h=d.querySelector('header').getBoundingClientRect(),f=d.querySelector('footer').getBoundingClientRect();return h.top>=0&&f.bottom<=innerHeight&&d.getBoundingClientRect().right<=innerWidth&&document.documentElement.scrollWidth<=innerWidth;}),'Narration scrolls while header and footer stay on screen');
     const close=()=>page.locator('#overlay-footer [data-action="close"]').click();
     await page.goto(base+'/exhibition.html');
+    for(const [width,height] of [[320,568],[390,844],[1440,900]]){
+        await page.setViewportSize({width,height});await seed(freshState());
+        assert.ok((await page.locator('.cover-title h1').innerText()).includes('きみ'));assert.equal(await page.locator('.cover-poco').count(),0);assert.equal(await page.locator('.cover-photos img').count(),3);
+        await page.locator('.cover-photos img').evaluateAll(images=>Promise.all(images.map(image=>image.decode())));await page.screenshot({path:`${output}/player-cover-${width}.png`});
+        await page.locator('[data-action="start"]').click();assert.equal(await page.locator('.speaker-tab').innerText(),'語り手');assert.equal(await page.locator('.opening-poco').count(),0);
+        await page.locator('[data-action="opening-next"]').click();assert.equal(await page.locator('.speaker-tab').innerText(),'旅の仲間 ポコ');assert.ok((await page.locator('.opening-line').innerText()).includes('ついていってもいい'));
+        await page.locator('[data-action="opening-next"]').click();assert.equal(await page.locator('.speaker-tab').innerText(),'語り手');assert.ok((await page.locator('.opening-line').innerText()).includes('きみが決める'));assert.equal(await page.locator('.opening-poco').count(),0);
+        await page.screenshot({path:`${output}/player-opening-${width}.png`});
+        await page.locator('[data-action="opening-next"]').click();assert.ok((await page.locator('.opening-line').innerText()).includes('きみが決めて'));await page.locator('[data-action="opening-next"]').click();assert.ok((await page.locator('.dock-heading').innerText()).includes('きみのもちもの'));
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));report.playerOpening.push({width,height,playerGoal:true,companionRole:true});
+    }
     for(const [width,height] of [[320,568],[390,844],[768,1024],[1440,900]]){
         await page.setViewportSize({width,height});
         for(let stage=0;stage<3;stage++){

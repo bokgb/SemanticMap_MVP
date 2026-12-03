@@ -32,6 +32,8 @@ const play=()=>{const s=prep();assert.ok(enterStage(s));return s;};
     assert.throws(()=>validateJudgment({...judgment(),outcome:'win'}));assert.throws(()=>validateJudgment(judgment('success','transform')));
     assert.throws(()=>validateJudgment(judgment(),{word:'ダンベル',target:'つる'}),'Generic verdicts must not hide the photographed item');
     assert.throws(()=>validateJudgment({...judgment(),toolUse:'ダンベルでつるを動かし、石碑を照らした。'},{word:'ダンベル',target:'つる',traits:['重い','硬い']}),'A weight must not be invented as a light source');
+    assert.throws(()=>validateJudgment({...judgment(),toolUse:'ポコはペンで石碑を調べた。'},{word:'ペン',target:'石碑',actor:'player'}),'Poco must not replace the player as the actor');
+    validateJudgment({...judgment(),toolUse:'きみはペンで石碑を調べた。'},{word:'ペン',target:'石碑',actor:'player'});
     const weighted=play();weighted.bag[0].word='ダンベル';weighted.bag[0].traits=['重い','硬い'];
     const pull={target:'vines',verb:'動かす',itemId:weighted.bag[0].id};const weightResult=fallbackJudgment(weighted,pull);
     validateJudgment(weightResult,{word:'ダンベル',target:'つる'});assert.match(weightResult.toolUse,/重り/);assert.equal(weightResult.outcome,'partial');
@@ -64,7 +66,7 @@ try{
         if(apiMode==='reply')return route.fulfill(response({reply:'冒険の友だちへ\nペンで石碑を調べたことも、パンを魔物に渡したことも、楽しかったね。手紙をありがとう。また一緒に冒険しよう！\nポコより'}));
         if(apiMode==='photo')return route.fulfill(response({recognized:true,word:'ペン',kana:'ぺん',traits:['書ける','細い'],actions:{gate:['調べる'],tablet:['調べる','なぞる'],vines:['動かす','調べる']}}));
         const data=JSON.parse(lastRequest.contents[0].parts[0].text.match(/Player data: (.*)\. Outcome success/s)[1]);
-        return route.fulfill(response({...judgment(apiMode),toolUse:`${data.item.word}を使って${data.target}に「${data.verb}」を試した。`}));
+        return route.fulfill(response({...judgment(apiMode),toolUse:`きみは${data.item.word}を使って${data.target}に「${data.verb}」を試した。`}));
     };
     await page.route('**/api/gemini',mockApi);
     const save=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),SAVE_KEY);

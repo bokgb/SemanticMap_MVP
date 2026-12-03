@@ -21,7 +21,7 @@ try{
     let active;
     if(!live)await page.route('**/api/gemini',route=>{
         const prompt=route.request().postDataJSON().contents[0].parts[0].text,actions=prompt.startsWith('Task: prepareActions.');
-        const result=actions?{items:JSON.parse(prompt.match(/Data: (.*)$/s)[1]).items.map(item=>({itemId:item.id,actions:{[active.target]:[active.verb]}}))}:{outcome:active.outcome,...(!active.generic?{toolUse:active.toolUse}:{}),narrative:active.narrative,poco:'道具の特徴を生かせたね。',itemEffect:active.effect||'keep',newName:active.newName||''};
+        const result=actions?{items:JSON.parse(prompt.match(/Data: (.*)$/s)[1]).items.map(item=>({itemId:item.id,actions:{[active.target]:[active.verb]}}))}:{outcome:active.outcome,...(!active.generic?{toolUse:'きみは'+active.toolUse}:{}),narrative:active.narrative,poco:'きみの工夫で、道具の特徴を生かせたね。',itemEffect:active.effect||'keep',newName:active.newName||''};
         return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify(result)}]}}]})});
     });
     await page.goto(base+'/exhibition.html');
@@ -49,6 +49,7 @@ try{
         const saved=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),SAVE_KEY),entry=saved.log.at(-1);
         if(live)assert.ok(entry.narrative.length>=50,'Real feedback should describe the scene reaction and consequence');
         assert.ok(entry.toolUse.includes(test.word)&&entry.toolUse.includes(test.targetName));assert.equal(entry.source,test.generic?'fallback':'ai');
+        assert.ok(entry.toolUse.startsWith('きみは'),'The player must be the actor');
         assert.equal(await page.locator('#overlay .used-tool-copy>strong').innerText(),test.word);assert.ok((await page.locator('#overlay .used-tool-copy>span').innerText()).includes(test.targetName));
         assert.equal(await page.locator('#overlay .used-tool-photo img').getAttribute('src'),photo);
         await page.locator('#overlay .used-tool-photo img').evaluate(img=>img.decode());

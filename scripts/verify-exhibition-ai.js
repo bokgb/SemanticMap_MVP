@@ -36,7 +36,7 @@ try{
         const desired=page.locator(`[data-action="verb"][data-verb="${verb}"]`);await (await desired.count()?desired:page.locator('[data-action="verb"]').first()).click();
         for(let n=0;n<2;n++){
             await click('judge');await page.locator('.result-symbol').waitFor({timeout:25000});if(n===0)await page.screenshot({path:output+`/live-story-${stage+1}.png`});await click('close');
-            const s=await save();report.stages.push({stage,attempt:n+1,...s.log.at(-1)});assert.ok(s.log.at(-1).narrative.length>=50,'The GM should narrate a process and consequence, not only a verdict');
+            const s=await save();report.stages.push({stage,attempt:n+1,...s.log.at(-1)});assert.ok(s.log.at(-1).narrative.length>=50,'The GM should narrate a process and consequence, not only a verdict');assert.ok(s.log.at(-1).toolUse.startsWith('きみは'),'The player must perform the action');
             if(s.cleared[stage])break;
             // If an item was consumed/transformed, choose a remaining one for the second idea.
             if(!await page.locator('[data-action="judge"]').isVisible()||!await page.locator('[data-action="judge"]').isEnabled()){
