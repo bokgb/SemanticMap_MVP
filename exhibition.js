@@ -1,4 +1,4 @@
-import {SAVE_KEY,SCENES,SAMPLES,freshState,restoreState,addItem,enterStage,validateJudgment,applyJudgment,assist,fallbackJudgment,fallbackReply} from './exhibition-core.js?v=actions7';
+import {SAVE_KEY,SCENES,SAMPLES,freshState,restoreState,addItem,enterStage,validateJudgment,applyJudgment,assist,fallbackJudgment,fallbackReply} from './exhibition-core.js?v=actions8';
 import {worldArt} from './exhibition-world.js';
 import {candidateVerbs,validateActions,fallbackActions} from './exhibition-actions.js';
 
@@ -54,7 +54,7 @@ function render(){
         const cleared=state.cleared[state.stage],target=scene.targets.find(t=>t.id===selection.target),item=state.bag.find(i=>i.id===selection.itemId);
         const verbs=actionChoices.key===actionKey()?actionChoices.verbs:[];
         const choices=!target?`<div class="tap-cue">${icon('hand')}<span>場面の中から選ぼう</span></div>`:!item?`${bagMarkup(true)}<div class="tool-actions">${captureControls()}</div>`:`<div class="choice-row" data-action-source="${actionChoices.source}">${actionChoices.pending?'<p class="action-thinking" role="status">使い方を考え中…</p>':verbs.length?verbs.map(v=>button('verb',esc(v),'choice',`data-verb="${esc(v)}" aria-pressed="${selection.verb===v}"`)).join(''):'<p role="status">この道具では難しそう。</p>'}</div>${actionChoices.source==='fallback'?'<small class="fallback-label">おたすけ候補</small>':''}<div class="tool-actions">${!actionChoices.pending&&!verbs.length?button('rechoose','別の道具を選ぶ'):button('judge',selection.verb?`${icon('check')}つかう`:'動きをえらぶ','primary',!verbs.includes(selection.verb)?'disabled':'')}</div>`;
-        html=`<div class="play-layout">${stageArt()}<section class="control-dock ${target?item?'choosing-verb':'choosing-item':''}">${cleared?`<div class="clear-message"><span class="path-dots"><i></i><i></i><i></i></span><h2>${['門がひらいた。','道をあけてくれた。','冒険、大成功。'][state.stage]}</h2>${clearedReceipt()}${button('next',state.stage===2?'思い出を見よう':'次の場所へ')}</div>`:`<div class="dock-heading"><h2>${target?`${esc(target.name)}${item?` <span>／ ${esc(item.word)}</span>`:''}`:'どこを調べる？'}</h2>${target?button('rechoose',icon('back'),'icon-button',`aria-label="${item?'道具':'相手'}を選び直す"`):''}</div>${choices}<div class="help-row">${button('hint',icon('help'),'icon-button',`aria-label="ヒントを見る"`)}${state.attempts[state.stage]>=2?button('assist','ポコと進む','text'):''}<span class="progress-marks" aria-label="手がかり ${state.progress[state.stage]} / 2"><i class="${state.progress[state.stage]>0?'filled':''}"></i><i></i></span></div>`}</section></div>`;
+        html=`<div class="play-layout">${stageArt()}<section class="control-dock ${target?item?'choosing-verb':'choosing-item':''}">${cleared?`<div class="clear-message"><span class="path-dots"><i></i><i></i><i></i></span><h2>${['門がひらいた。','道をあけてくれた。','冒険、大成功。'][state.stage]}</h2>${clearedReceipt()}${button('next',state.stage===2?'思い出を見よう':'次の場所へ')}</div>`:`<div class="dock-heading"><h2>${target?`${esc(target.name)}${item?` <span>／ ${esc(item.word)}</span>`:''}`:'どこを調べる？'}</h2>${target?button('rechoose',icon('back'),'icon-button',`aria-label="${item?'道具':'相手'}を選び直す"`):''}</div>${choices}<div class="help-row">${button('hint',icon('help'),'icon-button',`aria-label="ヒントを見る"`)}${state.attempts[state.stage]>=2||noActionHelp()?button('assist','ポコと進む','text'):''}<span class="progress-marks" aria-label="手がかり ${state.progress[state.stage]} / 2"><i class="${state.progress[state.stage]>0?'filled':''}"></i><i></i></span></div>`}</section></div>`;
     }else if(state.phase==='journal'){
         html=`<section class="ending journal-page"><h1>ぼくらの冒険</h1><div class="memory-cards">${SCENES.map((s,i)=>{const entry=state.log.find(l=>l.stage===i&&l.outcome!=='assist'),photo=state.bag.find(b=>b.word===entry?.word)?.photo||SAMPLES.find(b=>b.word===entry?.word)?.photo;return `<article><span class="memory-number">0${i+1}</span><div class="memory-picture">${photo?`<img src="${esc(photo)}" alt="${esc(entry.word)}">`:icon('camera')}</div><h2>${s.title}</h2><span class="stamp">CLEAR</span></article>`;}).join('')}</div>${poco('また一緒に冒険しよう。','happy')}${button('write',icon('mail')+'ポコに手紙を書く')}${button('records','冒険の記録','text')}</section>`;
     }else if(state.phase==='letter'){
@@ -94,6 +94,7 @@ async function request(kind,prompt,schema,photo,timeout=20000){
     finally{clearTimeout(timer);if(token===sequence)controller=null;}
 }
 function actionKey(){const item=state.bag.find(i=>i.id===selection.itemId);return item&&selection.target?JSON.stringify([state.stage,selection.target,item.id,item.word,item.traits]):'';}
+function noActionHelp(){return state.phase==='play'&&state.shots===0&&actionChoices.key===actionKey()&&!!actionChoices.source&&!actionChoices.pending&&actionChoices.verbs.length===0;}
 function cancelActions(){actionController?.abort();actionController=null;actionChoices={key:'',verbs:[],pending:false,source:''};}
 async function suggestActions(){
     cancelActions();const key=actionKey(),scene=SCENES[state.stage],target=scene?.targets.find(t=>t.id===selection.target),item=state.bag.find(i=>i.id===selection.itemId);
@@ -192,7 +193,7 @@ document.addEventListener('click',event=>{
         case 'inspect':{const i=state.bag.find(i=>i.id===control.dataset.id);if(i)open(i.word,`<figure class="item-review"><img src="${esc(i.photo)}" alt="${esc(i.word)}"><figcaption>${esc(i.traits.join(' ・ '))}</figcaption></figure>`,button('close','戻る'));break;}
         case 'judge':void judge();break;
         case 'hint':open('ポコのヒント',poco(SCENES[state.stage].hint)+`<p>部分成功を2回集めても進めます。2回試したあとは「ポコと協力して進む」も選べます。</p>`,button('close','試してみる'));break;
-        case 'assist':if(assist(state)){cancelActions();notice='ポコと道を見つけた！';update();say('poco-well-done');}break;
+        case 'assist':if(assist(state,noActionHelp())){cancelActions();notice='ポコと道を見つけた！';update();say('poco-well-done');}break;
         case 'write':if(state.phase==='journal'){state.phase='letter';update();focusMain();}break;
         case 'send':if(state.phase==='letter'){state.letter=$('#letter-message').value.trim();state.phase='sent';update();focusMain();audio.play('complete');say('poco-happy');}break;
         case 'receive':void receive();break;

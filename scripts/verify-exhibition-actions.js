@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {chromium} from '@playwright/test';
-import {SAVE_KEY,SCENES,SAMPLES,freshState,applyJudgment} from '../exhibition-core.js';
+import {SAVE_KEY,SCENES,SAMPLES,freshState,applyJudgment,assist} from '../exhibition-core.js';
 import {candidateVerbs,validateActions,fallbackActions} from '../exhibition-actions.js';
 
 const live=process.argv.includes('--live'),base=process.env.TEST_ORIGIN||'http://127.0.0.1:8000';
@@ -29,6 +29,8 @@ const verdict={outcome:'partial',itemEffect:'keep',newName:'',toolUse:'ダンベ
 assert.ok(applyJudgment(state,{target:'vines',itemId:'weight',verb:'重りにする'},verdict,'ai'),'A generated action outside the former target list must work');
 assert.equal(applyJudgment(state,{target:'vines',itemId:'weight',verb:'照らす'},verdict,'ai'),false);
 assert.equal(state.progress[0],1);
+const stuck={...freshState(),phase:'play',stage:0,prepared:3,shots:1};
+assert.equal(assist(stuck,true),false);stuck.shots=0;assert.ok(assist(stuck,true));assert.equal(stuck.attempts[0],0);assert.equal(stuck.log.at(-1).outcome,'assist');
 
 const report={mode:live?'real Hydrogen action generation from recognized item metadata; not raw photo recognition':'mocked actions, rules and asynchronous browser behavior',cases:[],responses:[],errors:[]},reads=[];
 const browser=await chromium.launch();
@@ -73,6 +75,11 @@ try{
     if(!live){
         // Reuse the same pair without another AI request.
         const count=requests;await page.locator('[data-action="rechoose"]').click();await page.locator('[data-action="item"]').click();await ready();assert.equal(requests,count);
+        // An empty list cannot trap a player who has no photo credits or recorded attempts.
+        await page.setViewportSize({width:320,height:568});await seed(cases[3]);await page.evaluate(key=>{const s=JSON.parse(localStorage.getItem(key));s.shots=0;localStorage.setItem(key,JSON.stringify(s));},SAVE_KEY);await page.reload();await select(cases[3]);await ready();
+        assert.ok(await page.locator('.control-dock button').evaluateAll(buttons=>buttons.every(button=>{const r=button.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight;})));await page.screenshot({path:`${output}/mock-unmatched-help.png`});
+        await page.locator('[data-action="assist"]').click();
+        const helped=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),SAVE_KEY);assert.ok(helped.cleared[0]);assert.equal(helped.shots,0);assert.equal(helped.attempts[0],0);assert.equal(helped.log.at(-1).outcome,'assist');
         // Reject an impossible provider response and offer a labelled physical fallback.
         mode='invalid';await seed(cases[0]);await select(cases[0]);await ready();assert.equal(await page.locator('[data-action-source]').getAttribute('data-action-source'),'fallback');assert.deepEqual(await page.locator('[data-action="verb"]').allTextContents(),['切る']);
         // Returning/changing targets cancels the old request; a late result cannot replace the new pair.
@@ -85,7 +92,7 @@ try{
         await seed(cases[0]);await select(cases[0]);await page.locator('.action-thinking').waitFor();await page.locator('[data-action="reset"]').first().click();await page.locator('[data-action="confirm-reset"]').click();
         for(const route of held.splice(0))await route.fulfill(response(['切る'])).catch(()=>{});
         await page.locator('[data-action="start"]').waitFor();assert.equal(await page.locator('[data-action="verb"]').count(),0);assert.equal(await page.evaluate(key=>localStorage.getItem(key),SAVE_KEY),null);
-        report.asyncChecks='cache, invalid capability rejection, stale target cancellation, 12s timeout, credit preservation and reset passed';
+        report.asyncChecks='cache, empty actions with no credits can ask Poco, invalid capability rejection, stale target cancellation, 12s timeout, credit preservation and reset passed';
     }
     await Promise.all(reads);assert.deepEqual(report.errors,[]);
     if(live){assert.equal(report.responses.length,cases.length);assert.ok(report.responses.every(r=>r.status===200&&r.model==='gemini-4-hydrogen'&&r.finish==='STOP'));}

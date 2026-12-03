@@ -63,8 +63,8 @@ export function applyJudgment(s,{target,verb,itemId},r,source) {
     }
     return true;
 }
-export function assist(s) {
-    if(s.phase!=='play'||s.cleared[s.stage]||s.attempts[s.stage]<2)return false;
+export function assist(s,unmatched=false) {
+    if(s.phase!=='play'||s.cleared[s.stage]||s.attempts[s.stage]<2&&!(unmatched===true&&s.shots===0))return false;
     s.cleared[s.stage]=true;s.progress[s.stage]=2;
     s.log.push({stage:s.stage,word:'ポコの協力',target:SCENES[s.stage].title,verb:'協力する',sentence:'ポコと一緒に、別の道を見つけた。',outcome:'assist',narrative:SCENES[s.stage].done,source:'assist',effect:'keep'});return true;
 }
