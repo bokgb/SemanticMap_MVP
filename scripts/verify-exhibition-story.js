@@ -40,7 +40,9 @@ try{
             outcome=result;await seed({...freshState(),phase:'play',stage:0,prepared:3,shots:1,bag:[{id:'weight',word:'ダンベル',kana:'だんべる',traits:['重い','硬い','握れる'],photo}]});
             await page.locator('[data-action="target"][data-id="vines"]').click();await page.locator('[data-action="item"]').click();await page.locator('[data-verb="動かす"]').click();await page.locator('[data-action="judge"]').click();await page.locator(`#overlay[data-outcome="${result}"]`).waitFor();
             assert.equal(await page.locator('#overlay .used-tool-copy>strong').innerText(),'ダンベル');assert.ok((await page.locator('.dm-narration').innerText()).includes('つる'));assert.ok((await page.locator('.result-story').innerText()).length>80);assert.ok(await page.locator('.story-next').isVisible());
-            await page.locator('#overlay-body').evaluate(e=>e.scrollTop=e.scrollHeight);await controls();await page.locator('#overlay-body').evaluate(e=>e.scrollTop=0);await page.screenshot({path:`${output}/result-${result}-${width}.png`});await close();report.results.push({outcome:result,width,height});
+            await page.locator('#overlay-body').evaluate(e=>e.scrollTop=e.scrollHeight);await controls();await page.locator('#overlay-body').evaluate(e=>e.scrollTop=0);await page.screenshot({path:`${output}/result-${result}-${width}.png`});await close();
+            if(result!=='success'){const saved=await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY),last=JSON.parse(saved).log.at(-1);assert.ok((await page.locator('.scene-problem').innerText()).includes(last.narrative));await page.locator('[data-action="scene"]').click();assert.ok((await page.locator('.scene-recap').innerText()).includes(last.narrative));await page.locator('.scene-memory summary').click();await page.locator('#overlay-body').evaluate(e=>e.scrollTop=e.scrollHeight);await controls();await close();assert.equal(await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY),saved);}
+            report.results.push({outcome:result,width,height});
         }
     }
     assert.deepEqual(report.errors,[]);report.passed=true;
