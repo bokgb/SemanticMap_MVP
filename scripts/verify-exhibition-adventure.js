@@ -65,16 +65,16 @@ try{
     await page.screenshot({path:out+'/02-photo-transfer.png',fullPage:true});await click('store');assert.equal((await save()).shots,2);
     await addSample(1);await addSample(2);assert.equal((await save()).prepared,3);assert.equal((await save()).shots,0);
     await page.reload();await page.locator('[data-action="depart"]').waitFor();assert.equal((await save()).bag.length,3);
-    await click('depart');assert.equal((await save()).shots,1);await choose('tablet','調べる');apiMode='failure';await click('judge');await page.getByRole('heading',{name:'別の使い方を考えよう'}).waitFor();assert.equal((await save()).cleared[0],false);assert.equal((await save()).bag.length,3);await click('close');
-    apiMode='partial';await click('judge');await page.getByRole('heading',{name:'部分成功 · 手がかりを発見'}).waitFor();assert.equal((await save()).progress[0],1);await click('close');assert.ok(await page.locator('[data-action="assist"]').isVisible());
+    await click('depart');assert.equal((await save()).shots,1);await choose('tablet','調べる');apiMode='failure';await click('judge');await page.locator('#overlay[open][data-outcome="failure"]').waitFor();assert.equal((await save()).cleared[0],false);assert.equal((await save()).bag.length,3);await click('close');
+    apiMode='partial';await click('judge');await page.locator('#overlay[open][data-outcome="partial"]').waitFor();assert.equal((await save()).progress[0],1);await click('close');assert.ok(await page.locator('[data-action="assist"]').isVisible());
     await page.screenshot({path:out+'/03-ruins-partial.png',fullPage:true});
-    await click('judge');await page.getByRole('heading',{name:'部分成功 · 手がかりを発見'}).waitFor();await click('close');assert.ok((await save()).cleared[0]);await click('next');assert.equal((await save()).shots,2);
+    await click('judge');await page.locator('#overlay[open][data-outcome="partial"]').waitFor();await click('close');assert.ok((await save()).cleared[0]);await click('next');assert.equal((await save()).shots,2);
     await choose('monster','渡す');await addSample(3);await addSample(4);assert.equal((await save()).bag.length,5);assert.equal((await save()).shots,0);
-    await choose('monster','渡す',1);apiMode='success';await click('judge');await page.getByRole('heading',{name:'成功！',exact:true}).waitFor();await click('close');await click('next');assert.equal((await save()).shots,1);
+    await choose('monster','渡す',1);apiMode='success';await click('judge');await page.locator('#overlay[open][data-outcome="success"]').waitFor();await click('close');await click('next');assert.equal((await save()).shots,1);
     await choose('memory','書く');await click('samples');await page.locator('[data-action="sample"][data-index="0"]').click();await page.getByText('バッグがいっぱいです。入れ替える道具を選んでね。').waitFor();await click('close');assert.equal((await save()).shots,1);
     await click('samples');await page.locator('[data-action="sample"][data-index="0"]').click();await page.locator('[data-action="replace"]').first().click();assert.equal((await save()).shots,0);assert.equal((await save()).bag.length,5);
     await choose('memory','書く');await within();await page.screenshot({path:out+'/04-altar-action.png',fullPage:true});
-    apiMode='bad';await click('judge');await page.getByRole('heading',{name:'成功！',exact:true}).waitFor();assert.equal((await save()).log.at(-1).source,'fallback');await click('close');await click('next');await click('write');
+    apiMode='bad';await click('judge');await page.locator('#overlay[open][data-outcome="success"]').waitFor();assert.equal((await save()).log.at(-1).source,'fallback');await click('close');await click('next');await click('write');
     await page.locator('#letter-message').fill('パンを渡したら友だちになれて、楽しかった！');await page.reload();await page.locator('#letter-message').waitFor();assert.ok((await page.locator('#letter-message').inputValue()).includes('友だち'));
     await click('send');assert.equal((await save()).phase,'sent');await page.screenshot({path:out+'/05-sent-letter.png',fullPage:true});apiMode='reply';await click('receive');await page.locator('.received').waitFor();assert.equal((await save()).replySource,'ai');await within();
     await page.screenshot({path:out+'/06-reply-mobile.png',fullPage:true});await click('records');await page.locator('#overlay-body').evaluate(el=>el.scrollTop=el.scrollHeight);
@@ -82,8 +82,8 @@ try{
     await page.setViewportSize({width:1440,height:1000});await seed(play());await choose('gate','調べる');await page.screenshot({path:out+'/07-desktop.png',fullPage:true});await within();
     // Cancellation cannot store a late result, and an actual timer expiry uses fallback.
     apiMode='slow';const before=await save();await click('judge');await page.locator('.transfer').waitFor();await click('close');await page.waitForTimeout(100);assert.deepEqual((await save()).log,before.log);
-    await page.clock.install();await click('judge');await page.locator('.transfer').waitFor();await page.clock.fastForward(12500);await page.getByRole('heading',{name:'部分成功 · 手がかりを発見'}).waitFor();assert.equal((await save()).log.at(-1).source,'fallback');await click('close');await page.clock.resume();
-    apiMode='failure';await click('judge');await page.getByRole('heading',{name:'別の使い方を考えよう'}).waitFor();await click('close');await click('assist');assert.ok((await save()).cleared[0]);
+    await page.clock.install();await click('judge');await page.locator('.transfer').waitFor();await page.clock.fastForward(12500);await page.locator('#overlay[open][data-outcome="partial"]').waitFor();assert.equal((await save()).log.at(-1).source,'fallback');await click('close');await page.clock.resume();
+    apiMode='failure';await click('judge');await page.locator('#overlay[open][data-outcome="failure"]').waitFor();await click('close');await click('assist');assert.ok((await save()).cleared[0]);
     // Reset while a request is pending, then reload: no stale response or old photos.
     await click('next');await choose('monster','渡す');apiMode='slow';await click('judge');await page.locator('.transfer').waitFor();await page.locator('#overlay [data-action="close"]').first().click();await click('reset');await click('confirm-reset');assert.equal(await save(),null);
     assert.equal(await page.evaluate(()=>localStorage.getItem('kotoba-hunter-progress-v1')),'experiment-sentinel');assert.equal(await page.evaluate(()=>localStorage.getItem('research-sentinel')),'keep');assert.equal(await page.evaluate(()=>localStorage.getItem('kotoba-hunter-sound-v1')),'off');

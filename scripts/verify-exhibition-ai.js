@@ -16,7 +16,7 @@ try{
     const save=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),SAVE_KEY);
     await page.goto(base+'/exhibition.html');await click('start');
     await page.locator('#camera-file').setInputFiles('assets/sample-photos/pen.jpg');
-    await page.locator('#overlay-title').filter({hasText:/写真が、道具になった！|写真を届けられなかったよ/}).waitFor({timeout:25000});
+    await page.locator('#overlay-title').filter({hasText:/道具、みつけた。|写真を届けられなかったよ/}).waitFor({timeout:25000});
     if(!await page.locator('[data-action="store"]').isVisible())throw Error('Real photo recognition did not return a valid item before timeout');
     await click('store');report.recognized=(await save()).bag[0].word;
     for(const index of [1,2]){await click('samples');await page.locator(`[data-action="sample"][data-index="${index}"]`).click();await click('store');}

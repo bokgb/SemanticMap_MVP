@@ -3,15 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#172b2c">
+  <meta name="theme-color" content="#243f3c">
   <title>ポコと、ものの冒険。</title>
-  <link rel="stylesheet" href="exhibition.css">
+  <link rel="icon" href="assets/exhibition-poco.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="exhibition.css?v=game2">
   <script>window.SemanticMap = {audioStorageKey:'semantic-map-adventure-sound-v01'};</script>
   <script src="game-audio.js" defer></script>
-  <script type="module" src="exhibition.js"></script>
+  <script type="module" src="exhibition.js?v=game2"></script>
 </head>
 <body>
-  <header class="topbar"><a class="brand" href="exhibition.html">ポコと、ものの冒険。<small>EXHIBITION / V0.1</small></a><div><button type="button" data-action="sound" aria-pressed="true">音</button><button type="button" data-action="reset">リセット</button></div></header>
+  <header class="topbar"><a class="brand" href="exhibition.html" aria-label="ポコと、ものの冒険。">ポコの冒険</a><div><button type="button" data-action="sound" aria-pressed="true" aria-label="音を切り替える"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4ZM17 8q5 4 0 8"/></svg></button><button type="button" data-action="reset" aria-label="冒険をリセット"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9a8 8 0 1 1-1 7M5 3v6h6"/></svg></button></div></header>
   <main id="adventure" tabindex="-1"></main>
   <p id="save-notice" role="status" hidden></p>
   <dialog id="overlay" aria-labelledby="overlay-title"><header><h2 id="overlay-title"></h2><button type="button" data-action="close" aria-label="閉じる">閉じる</button></header><div id="overlay-body"></div><footer id="overlay-footer"></footer></dialog>
