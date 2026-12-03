@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import {chromium} from '@playwright/test';
+import {SAVE_KEY,SCENES,SAMPLES,freshState,restoreState,addItem,enterStage,applyJudgment,assist,validateJudgment} from '../exhibition-core.js';
+
+const base=process.env.TEST_ORIGIN||'http://127.0.0.1:8000';
+const out='work/exhibition-adventure';await fs.mkdir(out,{recursive:true});
+const reports=[],errors=[];
+const item=(index=0)=>({...SAMPLES[index],traits:[...SAMPLES[index].traits],id:crypto.randomUUID(),sample:true});
+const judgment=(outcome='success',itemEffect='keep',newName='')=>({outcome,itemEffect,newName,narrative:outcome==='failure'?'道はまだ開かない。別の使い方を考えよう。':'道具を使うと、門の仕掛けが動き出した。',poco:'アイデアを試してくれて、ありがとう！'});
+const prep=()=>{const s=freshState();s.phase='prep';for(let n=0;n<3;n++)assert.ok(addItem(s,item(n)));return s;};
+const play=()=>{const s=prep();assert.ok(enterStage(s));return s;};
+// Rules: credits, replacement transactions, outcomes, items and help.
+{
+    const s=play();assert.equal(s.shots,1);assert.equal(s.bag.length,3);assert.equal(enterStage(s),false);
+    assert.equal(addItem(s,{...item(),word:''}),false);assert.equal(s.shots,1);
+    assert.equal(applyJudgment(s,{target:'gate',verb:'渡す',itemId:s.bag[0].id},judgment(),'ai'),false);
+    const a={target:'gate',verb:'調べる',itemId:s.bag[0].id};
+    assert.ok(applyJudgment(s,a,judgment('failure','consume'),'ai'));assert.equal(s.bag.length,3);assert.equal(s.progress[0],0);
+    assert.equal(assist(s),false);
+    assert.ok(applyJudgment(s,a,judgment('partial'),'ai'));assert.equal(s.progress[0],1);assert.equal(s.cleared[0],false);
+    assert.ok(assist(s));assert.ok(enterStage(s));assert.equal(s.shots,2);
+    assert.ok(addItem(s,item(3)));assert.ok(addItem(s,item(4)));assert.equal(s.bag.length,5);assert.equal(s.shots,0);
+    assert.ok(applyJudgment(s,{target:'monster',verb:'渡す',itemId:s.bag[0].id},judgment(),'ai'));assert.ok(enterStage(s));assert.equal(s.shots,1);
+    const rejected=item();assert.equal(addItem(s,rejected),false);assert.equal(s.shots,1);assert.equal(s.bag.length,5);
+    const replacement=item();assert.ok(addItem(s,replacement,s.bag[0].id));assert.equal(s.shots,0);assert.equal(s.bag.length,5);
+    assert.ok(applyJudgment(s,{target:'spirit',verb:'渡す',itemId:replacement.id},judgment('partial','transform','空の容器'),'ai'));
+    assert.equal(s.bag[0].word,'空の容器');
+    assert.ok(applyJudgment(s,{target:'spirit',verb:'渡す',itemId:replacement.id},judgment('partial','consume'),'ai'));assert.equal(s.bag.length,4);assert.ok(s.cleared[2]);
+    assert.ok(enterStage(s));assert.equal(s.phase,'journal');assert.ok(restoreState(JSON.stringify(s)));
+    assert.equal(restoreState('{bad'),null);assert.equal(restoreState(JSON.stringify({...s,shots:-1})),null);
+    assert.throws(()=>validateJudgment({...judgment(),outcome:'win'}));assert.throws(()=>validateJudgment(judgment('success','transform')));
+    reports.push('Rules passed: initial 3; +1 each stage; carried credits; 5 slots; atomic replacement; partial x2; failure keeps item; transform/consume; assist guard; save validation.');
+}
+const browser=await chromium.launch();
+const response=r=>({status:200,contentType:'application/json',body:JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify(r)}]}}]})});
+try{
+    const context=await browser.newContext({viewport:{width:390,height:844},locale:'ja-JP',reducedMotion:'reduce'});
+    const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+    let apiMode='photo',lastRequest;
+    await page.route('**/api/gemini',async route=>{
+        lastRequest=route.request().postDataJSON();
+        if(apiMode==='offline')return route.fulfill({status:503,body:'offline'});
+        if(apiMode==='slow')return; // Browser AbortController must end this pending request.
+        if(apiMode==='bad')return route.fulfill(response({outcome:'win'}));
+        if(apiMode==='unrecognized')return route.fulfill(response({recognized:false,word:'',kana:'',traits:[]}));
+        if(apiMode==='reply')return route.fulfill(response({reply:'冒険の友だちへ\nペンで石碑を調べたことも、パンを魔物に渡したことも、楽しかったね。手紙をありがとう。また一緒に冒険しよう！\nポコより'}));
+        if(apiMode==='photo')return route.fulfill(response({recognized:true,word:'ペン',kana:'ぺん',traits:['書ける','細い']}));
+        return route.fulfill(response(judgment(apiMode)));
+    });
+    const save=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),SAVE_KEY);
+    const click=async a=>{const modal=page.locator(`#overlay[open] [data-action="${a}"]`);await (await modal.count()?modal:page.locator(`[data-action="${a}"]`)).first().click();};
+    const seed=async s=>{await page.evaluate(({key,s})=>localStorage.setItem(key,JSON.stringify(s)),{key:SAVE_KEY,s});await page.reload();await page.locator('h1').waitFor();};
+    const choose=async(target,verb,index=0)=>{await page.locator(`[data-action="target"][data-id="${target}"]`).click();await page.locator(`[data-action="verb"][data-verb="${verb}"]`).click();await page.locator('[data-action="item"]').nth(index).click();};
+    const addSample=async index=>{await click('samples');await page.locator(`[data-action="sample"][data-index="${index}"]`).click();await click('store');};
+    const within=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'No horizontal overflow');
+    await page.goto(base+'/exhibition.html');await page.locator('[data-action="start"]').waitFor();
+    await page.evaluate(()=>{localStorage.setItem('kotoba-hunter-progress-v1','experiment-sentinel');localStorage.setItem('kotoba-hunter-sound-v1','off');localStorage.setItem('research-sentinel','keep');});
+    await page.screenshot({path:out+'/01-intro-mobile.png',fullPage:true});await within();
+    await click('sound');assert.equal(await page.evaluate(()=>localStorage.getItem('kotoba-hunter-sound-v1')),'off');
+    await click('start');assert.equal((await save()).shots,3);
+    apiMode='unrecognized';await page.locator('#camera-file').setInputFiles('assets/sample-photos/pen.jpg');await page.getByText('撮影回数は減っていません。',{exact:true}).waitFor();assert.equal((await save()).shots,3);await click('close');
+    apiMode='photo';await page.locator('#camera-file').setInputFiles('assets/sample-photos/pen.jpg');await page.locator('[data-action="store"]').waitFor();
+    assert.equal(lastRequest.contents[0].parts[1].inline_data.mime_type,'image/jpeg');assert.ok(lastRequest.contents[0].parts[1].inline_data.data.length<500000);
+    await page.screenshot({path:out+'/02-photo-transfer.png',fullPage:true});await click('store');assert.equal((await save()).shots,2);
+    await addSample(1);await addSample(2);assert.equal((await save()).prepared,3);assert.equal((await save()).shots,0);
+    await page.reload();await page.locator('[data-action="depart"]').waitFor();assert.equal((await save()).bag.length,3);
+    await click('depart');assert.equal((await save()).shots,1);await choose('tablet','調べる');apiMode='failure';await click('judge');await page.getByRole('heading',{name:'別の使い方を考えよう'}).waitFor();assert.equal((await save()).cleared[0],false);assert.equal((await save()).bag.length,3);await click('close');
+    apiMode='partial';await click('judge');await page.getByRole('heading',{name:'部分成功 · 手がかりを発見'}).waitFor();assert.equal((await save()).progress[0],1);await click('close');assert.ok(await page.locator('[data-action="assist"]').isVisible());
+    await page.screenshot({path:out+'/03-ruins-partial.png',fullPage:true});
+    await click('judge');await page.getByRole('heading',{name:'部分成功 · 手がかりを発見'}).waitFor();await click('close');assert.ok((await save()).cleared[0]);await click('next');assert.equal((await save()).shots,2);
+    await choose('monster','渡す');await addSample(3);await addSample(4);assert.equal((await save()).bag.length,5);assert.equal((await save()).shots,0);
+    await choose('monster','渡す',1);apiMode='success';await click('judge');await page.getByRole('heading',{name:'成功！',exact:true}).waitFor();await click('close');await click('next');assert.equal((await save()).shots,1);
+    await choose('memory','書く');await click('samples');await page.locator('[data-action="sample"][data-index="0"]').click();await page.getByText('バッグがいっぱいです。入れ替える道具を選んでね。').waitFor();await click('close');assert.equal((await save()).shots,1);
+    await click('samples');await page.locator('[data-action="sample"][data-index="0"]').click();await page.locator('[data-action="replace"]').first().click();assert.equal((await save()).shots,0);assert.equal((await save()).bag.length,5);
+    await choose('memory','書く');await within();await page.screenshot({path:out+'/04-altar-action.png',fullPage:true});
+    apiMode='bad';await click('judge');await page.getByRole('heading',{name:'成功！',exact:true}).waitFor();assert.equal((await save()).log.at(-1).source,'fallback');await click('close');await click('next');await click('write');
+    await page.locator('#letter-message').fill('パンを渡したら友だちになれて、楽しかった！');await page.reload();await page.locator('#letter-message').waitFor();assert.ok((await page.locator('#letter-message').inputValue()).includes('友だち'));
+    await click('send');assert.equal((await save()).phase,'sent');await page.screenshot({path:out+'/05-sent-letter.png',fullPage:true});apiMode='reply';await click('receive');await page.locator('.received').waitFor();assert.equal((await save()).replySource,'ai');await within();
+    await page.screenshot({path:out+'/06-reply-mobile.png',fullPage:true});await click('records');await page.locator('#overlay-body').evaluate(el=>el.scrollTop=el.scrollHeight);
+    assert.ok(await page.evaluate(()=>{const h=document.querySelector('#overlay header').getBoundingClientRect(),f=document.querySelector('#overlay-footer').getBoundingClientRect();return h.top>=0&&f.bottom<=innerHeight;}),'Modal controls stay accessible');await click('close');
+    await page.setViewportSize({width:1440,height:1000});await seed(play());await choose('gate','調べる');await page.screenshot({path:out+'/07-desktop.png',fullPage:true});await within();
+    // Cancellation cannot store a late result, and an actual timer expiry uses fallback.
+    apiMode='slow';const before=await save();await click('judge');await page.locator('.transfer').waitFor();await click('close');await page.waitForTimeout(100);assert.deepEqual((await save()).log,before.log);
+    await page.clock.install();await click('judge');await page.locator('.transfer').waitFor();await page.clock.fastForward(12500);await page.getByRole('heading',{name:'部分成功 · 手がかりを発見'}).waitFor();assert.equal((await save()).log.at(-1).source,'fallback');await click('close');await page.clock.resume();
+    apiMode='failure';await click('judge');await page.getByRole('heading',{name:'別の使い方を考えよう'}).waitFor();await click('close');await click('assist');assert.ok((await save()).cleared[0]);
+    // Reset while a request is pending, then reload: no stale response or old photos.
+    await click('next');await choose('monster','渡す');apiMode='slow';await click('judge');await page.locator('.transfer').waitFor();await page.locator('#overlay [data-action="close"]').first().click();await click('reset');await click('confirm-reset');assert.equal(await save(),null);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('kotoba-hunter-progress-v1')),'experiment-sentinel');assert.equal(await page.evaluate(()=>localStorage.getItem('research-sentinel')),'keep');assert.equal(await page.evaluate(()=>localStorage.getItem('kotoba-hunter-sound-v1')),'off');
+    await page.reload();await page.locator('[data-action="start"]').waitFor();
+    // Real local API, with no provider configuration: recover through sample path.
+    await page.unroute('**/api/gemini');await click('start');await page.locator('#album-file').setInputFiles('assets/sample-photos/pen.jpg');await page.getByText('撮影回数は減っていません。',{exact:true}).waitFor();assert.equal((await save()).shots,3);await click('samples');await page.locator('[data-action="sample"]').first().click();await click('store');assert.equal((await save()).bag.length,1);
+    for(const width of [320,390,768]){await page.setViewportSize({width,height:844});await within();await seed(play());await choose('gate','開ける');await within();}
+    // Quota/storage errors remain playable and are honestly labelled.
+    await page.addInitScript(()=>{Storage.prototype.setItem=()=>{throw new DOMException('Quota exceeded','QuotaExceededError');};});await page.reload();await page.locator('h1').waitFor();await click('reset');await click('confirm-reset');await click('start');await page.locator('#save-notice').waitFor();await addSample(0);
+    assert.deepEqual(errors,[]);
+    reports.push('Browser passed: JPEG upload + structured request, recognition rejection without credit loss, sample setup, refresh, failure/partial/success, full bag cancel + replace, malformed AI fallback, letter/send/reply, modal scrolling, 320/390/768/1440 widths, request cancellation + timeout, assistance, reset isolation, unavailable real local API, storage quota recovery.');
+    await context.close();
+}finally{await browser.close();}
+await fs.writeFile(out+'/report.json',JSON.stringify({at:new Date().toISOString(),reports,errors,realProviderVerified:false},null,2));
+console.log(reports.join('\n'));console.log('Screenshots and report: '+out);

@@ -1,6 +1,6 @@
 (function () {
     const SM = window.SemanticMap = window.SemanticMap || {};
-    const storageKey = 'kotoba-hunter-sound-v1';
+    const storageKey = SM.audioStorageKey || 'kotoba-hunter-sound-v1';
     const AudioContext = window.AudioContext || window.webkitAudioContext;
     let enabled = true, context, output, noiseBuffer, initialized = false, generation = 0;
     let writingContact = false, writingNote = 0, lastWritingNoteAt = -Infinity;
