@@ -47,7 +47,7 @@ try{
         const expected=page.locator(`[data-action="verb"][data-verb="${test.verb}"]`);await (await expected.count()?expected:page.locator('[data-action="verb"]').first()).click();await page.locator('[data-action="judge"]').click();
         await page.locator('#overlay[data-outcome]').waitFor({timeout:20000});
         const saved=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),SAVE_KEY),entry=saved.log.at(-1);
-        if(live)assert.ok(entry.narrative.length>=50,'Real feedback should describe the scene reaction and consequence');
+        if(live)assert.ok(entry.narrative.length>0&&entry.narrative.length<=85&&entry.toolUse.length<=80,'Real feedback should keep the action and consequence short');
         assert.ok(entry.toolUse.includes(test.word)&&entry.toolUse.includes(test.targetName));assert.equal(entry.source,test.generic?'fallback':'ai');
         assert.ok(entry.toolUse.startsWith('きみは'),'The player must be the actor');
         assert.equal(await page.locator('#overlay .used-tool-copy>strong').innerText(),test.word);assert.ok((await page.locator('#overlay .used-tool-copy>span').innerText()).includes(test.targetName));

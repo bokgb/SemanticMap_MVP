@@ -2,21 +2,21 @@
 import {candidateVerbs} from './exhibition-actions.js';
 export const SAVE_KEY = 'semantic-map-adventure-exhibition-v01';
 export const SCENES = [
-    {id:'ruins',title:'古びた遺跡',lead:'きみが森を抜けると、つるにおおわれた石の門が現れた。向こうから、かすかな風の音が聞こえる。',
+    {id:'ruins',title:'古びた遺跡',arrival:'つるにおおわれた門。奥から、風の音がする。',lead:'きみが森を抜けると、つるにおおわれた石の門が現れた。向こうから、かすかな風の音が聞こえる。',
         obstacle:'門は押しても動かない。取っ手にはつるがからみ、横の石碑も半分ほど隠れている。',
         clue:'石碑には、浅い文字の溝が見える。つるをどかすか、門の仕掛けの手がかりを読めれば、先へ進めそうだ。',
         question:'写真の道具を、どう使おう？',pocoIntro:'きみは、どこから調べてみたい？ ぼくはそばにいるよ。',next:'きみが開いた門の向こうに、洞窟へ続く小道が見える。',
-        goal:'遺跡に入る道を見つけよう。',hint:'石碑の文字を見つけたり、門の仕掛けを動かしたりしてみよう。',partial:'門のすき間が光り、石碑の文字が見えてきた。',done:'石の門がゆっくり開く。奥へ続く道が現れた！',targets:[{id:'gate',name:'石の門'},{id:'tablet',name:'石碑'},{id:'vines',name:'つる'}]},
-    {id:'cave',title:'魔物の洞窟',lead:'きみの前に、岩山のすき間にある洞窟の入口が見えてきた。ひんやりした風に、隣のポコが少し身を縮める。',
+        goal:'遺跡に入る道を見つけよう。',hint:'石碑の文字を見つけたり、門の仕掛けを動かしたりしてみよう。',partial:'門のすき間が光り、石碑の文字が見えてきた。',done:'石の門がゆっくり開く。奥へ続く道が現れた！',targets:[{id:'gate',name:'石の門',detail:'押しても動かない。取っ手には、つるがからんでいる。'},{id:'tablet',name:'石碑',detail:'葉のすき間に、浅い文字の溝が見える。'},{id:'vines',name:'つる',detail:'つるが、門の取っ手と石碑にからみついている。'}]},
+    {id:'cave',title:'魔物の洞窟',arrival:'洞窟の入口に、大きな魔物が座っている。',lead:'きみの前に、岩山のすき間にある洞窟の入口が見えてきた。ひんやりした風に、隣のポコが少し身を縮める。',
         obstacle:'大きな魔物が入口に座り、奥へ続く道をふさいでいる。近づくと、ぐう、とお腹の音がした。',
         clue:'横には細い道もあるけれど、暗くて足元が見えない。魔物に近づくか、別の通り道を探す必要がありそうだ。',
         question:'どうすれば、ここを通れるだろう？',pocoIntro:'怖いけど……魔物も、何か困っているのかな。',next:'洞窟の先に、木々の間から差し込む光が見える。',
-        goal:'魔物をどかすか、暗い横道を安全に通って洞窟を抜けよう。',hint:'戦うだけが答えじゃない。お腹の音や、暗い横道にも目を向けてみよう。',partial:'魔物の様子や、通り道の手がかりが少し見えてきた。',done:'きみの選んだ方法で、洞窟の先へ進める道がひらいた。',targets:[{id:'monster',name:'魔物'},{id:'darkness',name:'暗い道'},{id:'poco',name:'ポコ'}]},
-    {id:'altar',title:'精霊の祭壇',lead:'きみが洞窟を抜けると、静かな森に小さな祭壇があった。淡い光の中で、精霊がきみを見つめている。',
+        goal:'魔物をどかすか、暗い横道を安全に通って洞窟を抜けよう。',hint:'戦うだけが答えじゃない。お腹の音や、暗い横道にも目を向けてみよう。',partial:'魔物の様子や、通り道の手がかりが少し見えてきた。',done:'きみの選んだ方法で、洞窟の先へ進める道がひらいた。',targets:[{id:'monster',name:'魔物',detail:'ぐう……。道をふさぐ魔物のお腹が鳴った。'},{id:'darkness',name:'暗い道',detail:'魔物の横に細い道がある。暗くて足元が見えない。'},{id:'poco',name:'ポコ',detail:'ポコも入口を見ている。道具を使って何か伝えられそうだ。'}]},
+    {id:'altar',title:'精霊の祭壇',arrival:'静かな森。祭壇の光の中に、精霊が浮かんでいる。',lead:'きみが洞窟を抜けると、静かな森に小さな祭壇があった。淡い光の中で、精霊がきみを見つめている。',
         obstacle:'精霊は森のしるしを持っているが、まだ渡してくれない。「きみは、何を大切にしているの？」',
         clue:'祭壇には何も飾られていない。写真の道具や、ここまでにきみが選んだことが、気持ちを伝える手がかりになりそうだ。',
         question:'きみの世界のものに、どんな気持ちをのせよう？',pocoIntro:'きみが選んだ道のこと、ぼくも覚えているよ。',next:'森のしるしを手に、きみ自身の冒険を振り返ろう。',
-        goal:'精霊に気持ちを伝えて、森のしるしをもらおう。',hint:'贈りもの、飾り、思い出の言葉。あなたらしい伝え方を考えてみよう。',partial:'祭壇の光が増え、精霊がほほえんだ。',done:'精霊はきみに森のしるしを手渡した。きみの冒険は、ここでひと区切り。',targets:[{id:'spirit',name:'精霊'},{id:'altar',name:'祭壇'},{id:'memory',name:'冒険の思い出'}]}
+        goal:'精霊に気持ちを伝えて、森のしるしをもらおう。',hint:'贈りもの、飾り、思い出の言葉。あなたらしい伝え方を考えてみよう。',partial:'祭壇の光が増え、精霊がほほえんだ。',done:'精霊はきみに森のしるしを手渡した。きみの冒険は、ここでひと区切り。',targets:[{id:'spirit',name:'精霊',detail:'「きみは、何を大切にしているの？」精霊がたずねた。'},{id:'altar',name:'祭壇',detail:'光る祭壇には、まだ何も飾られていない。'},{id:'memory',name:'冒険の思い出',detail:'持ってきた道具を見ると、ここまでの旅を思い出す。'}]}
 ];
 export const SAMPLES = [
     {word:'ペン',kana:'ぺん',traits:['細い','書ける','硬い'],photo:'assets/sample-photos/pen.jpg'},
@@ -87,19 +87,19 @@ export function fallbackJudgment(s,action) {
     const target=SCENES[s.stage]?.targets.find(t=>t.id===action.target)?.name||'';
     const result=(outcome,toolUse,narrative,itemEffect='keep')=>{
         const clears=outcome==='success'||outcome==='partial'&&s.progress[s.stage]>=1;
-        if(outcome==='partial'&&clears)narrative+=' '+['きみの重ねた工夫で、少しずつ動いていた仕掛けが最後まで動く。石の門が開いた。','きみが確かめた手がかりで、安全に通れる道筋が見えてきた。ポコはきみの合図を待っている。','きみの気持ちが伝わり、精霊がきみへ森のしるしをそっと差し出した。'][s.stage];
+        if(outcome==='partial'&&clears)narrative=['重ねた工夫で仕掛けが動き、石の門がゆっくり開いた。','確かめた手がかりがつながり、洞窟を通れる道筋が見えた。','きみの気持ちが伝わり、精霊が森のしるしをきみの手にのせた。'][s.stage];
         return {outcome,toolUse:'きみは'+toolUse,narrative,itemEffect,newName:'',poco:clears?`きみの${word}の使い方で、道がひらけたね。`:outcome==='partial'?`きみの工夫が効いてきたね。${word}は、ほかにも使えそう。`:`${word}は無事だよ。次のやり方は、きみに任せるね。`};
     };
-    if(action.target==='vines'&&v==='切る'&&/はさみ|ハサミ|鋏|ナイフ|カッター|剪刀/.test(word))return result('success',`${word}の刃で${target}を一本ずつ切り、門の取っ手から取りのぞいた。`,'ぱちん、と音がして、切れたつるが足元へ落ちる。きみが自由になった取っ手を回すと、重い石の門がゆっくり開いた。');
-    if(action.target==='vines'&&['動かす','重りにする'].includes(v)&&/ダンベル|おもり|重り|哑铃/.test(word))return result('partial',`${word}を重りにして${target}を引っぱり、石碑にかかる部分をずらした。`,'つるがぎしりと鳴り、隠れていた石碑の文字が現れる。きみの目の前に、文字の刻まれた面が見える。門を動かす仕掛けは、まだ確かめる必要がありそうだ。');
-    if(action.target==='gate'&&['開ける','押す'].includes(v)&&/ダンベル|おもり|重り|哑铃/.test(word))return result('partial',`${word}を${target}に押し当て、重さをかけて動かそうとした。`,'石がこすれる低い音がした。門に細いすき間ができ、向こうから風が流れ込む。きみが奥をのぞいてみるが、通り抜けるにはまだ狭い。');
-    if(action.target==='tablet'&&['調べる','なぞる'].includes(v)&&/ペン|鉛筆|筆/.test(word))return result('partial',`${word}の先で${target}の溝をたどり、かすれた文字を確かめた。`,'溝にたまったほこりが落ち、文字の形がはっきりした。きみは門の取っ手にも、同じ形があることに気づく。ふたつの印が、仕掛けの手がかりになりそうだ。');
-    if(action.target==='tablet'&&v==='書く'&&/ペン|鉛筆|筆/.test(word))return result('partial',`${word}で${target}のかすれた文字をなぞって書き、形を確かめた。`,'細い線がつながり、古い印の形が見えてくる。きみの書いた線と、門の印の形がつながる。仕掛けを動かす手がかりになりそうだ。');
-    if(/書く|伝える/.test(v)&&/ペン|鉛筆|筆/.test(word))return result(s.stage===2?'success':'partial',`${word}で${target}についての気持ちを文字にして伝えた。`,s.stage===2?'精霊は書かれた言葉をゆっくり読み、きみを見つめた。小さくうなずくと、きみへ森のしるしを差し出した。':'ポコは言葉を読み、きみの考えにうなずいた。ふたりでできることは増えたが、通り道はまだ見つける必要がある。');
-    if(v==='照らす'&&/ライト|懐中電灯|スマホ|スマートフォン/.test(word))return result(action.target==='darkness'?'success':'partial',`${word}の光を${target}に向け、見えなかったところを照らした。`,action.target==='darkness'?'光が岩肌をすべり、足元の石と細い通り道が見えてくる。きみが照らした足元から、魔物の横を通る安全な道が見える。':'光の当たった場所に、隠れていた細かな形が浮かぶ。きみはその形から、先へ進むための手がかりを確かめられそうだ。');
-    if(v==='渡す'&&/パン|コーラ|水|お茶|花|菓子/.test(word))return result(action.target==='poco'?'partial':'success',`${word}を${target}にそっと差し出し、受け取ってもらった。`,action.target==='monster'?'魔物は驚いた顔で手元を見て、やがて表情をゆるめた。大きな体を横へずらし、奥へ続く道を指さす。ポコもほっとして、きみの隣に並んだ。':action.target==='spirit'?'精霊は贈りものを両手で受け取り、きみを見つめた。やさしくうなずくと、きみへ森のしるしをそっと差し出した。':'ポコが受け取り、うれしそうに顔を上げた。元気は出たようだが、通り道はまだ探す必要がある。','consume');
-    if(/飾る|楽しませる/.test(v)&&/花|葉/.test(word))return result(action.target==='altar'||action.target==='spirit'?'success':'partial',`${word}の色や形を生かして${target}を飾り、目を楽しませた。`,action.target==='altar'||action.target==='spirit'?'精霊が身をかがめ、飾りをそっと見つめる。きみの世界から届いた色にほほえむと、森のしるしを差し出した。':'相手の視線が、飾りの色や動きに向いた。ポコもその反応を確かめる。注意を引けたが、先へ進むにはもうひと工夫できそうだ。');
-    return result('failure',`${word}で${target}に「${v}」を試したが、うまく作用しなかった。`,'きみは道具を持ち替え、別の角度から相手を確かめた。道具は無事だが、目の前の状況はまだ変わらない。別の性質を使うか、ほかの相手に目を向けてみよう。');
+    if(action.target==='vines'&&v==='切る'&&/はさみ|ハサミ|鋏|ナイフ|カッター|剪刀/.test(word))return result('success',`${word}の刃で${target}を一本ずつ切り、門の取っ手から取りのぞいた。`,'ぱちん。つるが落ち、きみが取っ手を回すと石の門が開いた。');
+    if(action.target==='vines'&&['動かす','重りにする'].includes(v)&&/ダンベル|おもり|重り|哑铃/.test(word))return result('partial',`${word}を重りにして${target}を引っぱり、石碑にかかる部分をずらした。`,'ぎしり。つるがずれ、石碑の文字が現れた。門はまだ動かない。');
+    if(action.target==='gate'&&['開ける','押す'].includes(v)&&/ダンベル|おもり|重り|哑铃/.test(word))return result('partial',`${word}を${target}に押し当て、重さをかけて動かそうとした。`,'石がこすれ、門のすき間から風が吹いた。通るにはまだ狭い。');
+    if(action.target==='tablet'&&['調べる','なぞる'].includes(v)&&/ペン|鉛筆|筆/.test(word))return result('partial',`${word}の先で${target}の溝をたどり、かすれた文字を確かめた。`,'ほこりが落ち、文字が現れた。門の取っ手にも、同じ印がある。');
+    if(action.target==='tablet'&&v==='書く'&&/ペン|鉛筆|筆/.test(word))return result('partial',`${word}で${target}のかすれた文字をなぞって書き、形を確かめた。`,'線がつながり、門にも刻まれた古い印の形が見えてきた。');
+    if(/書く|伝える/.test(v)&&/ペン|鉛筆|筆/.test(word))return result(s.stage===2?'success':'partial',`${word}で${target}についての気持ちを文字にして伝えた。`,s.stage===2?'精霊は言葉を読み、うなずくと、きみへ森のしるしを差し出した。':'ポコは書かれた言葉にうなずいた。通り道は、まだふさがれている。');
+    if(v==='照らす'&&/ライト|懐中電灯|スマホ|スマートフォン/.test(word))return result(action.target==='darkness'?'success':'partial',`${word}の光を${target}に向け、見えなかったところを照らした。`,action.target==='darkness'?'光が岩肌をすべり、魔物の横を通る安全な道が見えた。':'光の先に、今まで見えなかった細かな形が浮かんだ。');
+    if(v==='渡す'&&/パン|コーラ|水|お茶|花|菓子/.test(word))return result(action.target==='poco'?'partial':'success',`${word}を${target}にそっと差し出し、受け取ってもらった。`,action.target==='monster'?'魔物は表情をゆるめ、大きな体をずらして道をあけた。':action.target==='spirit'?'精霊は贈りものにほほえみ、きみへ森のしるしを差し出した。':'ポコは受け取り、顔を上げた。通り道はまだ見つかっていない。','consume');
+    if(/飾る|楽しませる/.test(v)&&/花|葉/.test(word))return result(action.target==='altar'||action.target==='spirit'?'success':'partial',`${word}の色や形を生かして${target}を飾り、目を楽しませた。`,action.target==='altar'||action.target==='spirit'?'精霊は飾りの色にほほえみ、きみへ森のしるしを差し出した。':'飾りの色に視線が向いた。注意は引けたが、通り道は変わらない。');
+    return result('failure',`${word}で${target}に「${v}」を試したが、うまく作用しなかった。`,'目の前の状況は変わらない。使った道具は、無事に手元に残った。');
 }
 export function fallbackReply(s) {
     const words=[...new Set(s.log.filter(l=>l.outcome!=='assist').map(l=>l.word))].slice(0,4).join('、')||'いろいろなもの';

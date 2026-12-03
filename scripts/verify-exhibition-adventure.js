@@ -42,8 +42,8 @@ const play=()=>{const s=prep();assert.ok(enterStage(s));return s;};
     assert.ok(applyJudgment(weighted,cut,scissorsResult,'fallback'));assert.equal(restoreState(JSON.stringify(weighted)).log.at(-1).toolUse,scissorsResult.toolUse);
     const unsuitable=play();unsuitable.bag[0].word='パン';assert.equal(fallbackJudgment(unsuitable,{...cut,itemId:unsuitable.bag[0].id}).outcome,'failure');
     const tracing=play(),writing={target:'tablet',verb:'書く',itemId:tracing.bag[0].id};
-    const inscription=fallbackJudgment(tracing,writing);assert.equal(inscription.outcome,'partial');assert.ok(!inscription.narrative.includes('精霊'),'A tablet in the ruins must not invent the later spirit');assert.ok(inscription.narrative.length>=50);
-    tracing.progress[0]=1;const combined=fallbackJudgment(tracing,writing);assert.match(combined.narrative,/石の門が開いた/);assert.ok(applyJudgment(tracing,writing,combined,'fallback'));assert.ok(tracing.cleared[0]);
+    const inscription=fallbackJudgment(tracing,writing);assert.equal(inscription.outcome,'partial');assert.ok(!inscription.narrative.includes('精霊'),'A tablet in the ruins must not invent the later spirit');assert.ok(inscription.narrative.length>0&&inscription.narrative.length<=85,'Fallback feedback stays short too');
+    tracing.progress[0]=1;const combined=fallbackJudgment(tracing,writing);assert.match(combined.narrative,/石の門が.*開いた/);assert.ok(applyJudgment(tracing,writing,combined,'fallback'));assert.ok(tracing.cleared[0]);
     reports.push('Rules passed: initial 3; +1 each stage; carried credits; 5 slots; atomic replacement; partial x2; failure keeps item; transform/consume; assist guard; save validation.');
 }
 const browser=await chromium.launch();
