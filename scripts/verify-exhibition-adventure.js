@@ -39,6 +39,9 @@ const play=()=>{const s=prep();assert.ok(enterStage(s));return s;};
     validateJudgment(scissorsResult,{word:'ハサミ',target:'つる'});assert.match(scissorsResult.toolUse,/刃/);assert.equal(scissorsResult.outcome,'success');
     assert.ok(applyJudgment(weighted,cut,scissorsResult,'fallback'));assert.equal(restoreState(JSON.stringify(weighted)).log.at(-1).toolUse,scissorsResult.toolUse);
     const unsuitable=play();unsuitable.bag[0].word='パン';assert.equal(fallbackJudgment(unsuitable,{...cut,itemId:unsuitable.bag[0].id}).outcome,'failure');
+    const tracing=play(),writing={target:'tablet',verb:'書く',itemId:tracing.bag[0].id};
+    const inscription=fallbackJudgment(tracing,writing);assert.equal(inscription.outcome,'partial');assert.ok(!inscription.narrative.includes('精霊'),'A tablet in the ruins must not invent the later spirit');assert.ok(inscription.narrative.length>=50);
+    tracing.progress[0]=1;const combined=fallbackJudgment(tracing,writing);assert.match(combined.narrative,/石の門が開いた/);assert.ok(applyJudgment(tracing,writing,combined,'fallback'));assert.ok(tracing.cleared[0]);
     reports.push('Rules passed: initial 3; +1 each stage; carried credits; 5 slots; atomic replacement; partial x2; failure keeps item; transform/consume; assist guard; save validation.');
 }
 const browser=await chromium.launch();
@@ -68,6 +71,7 @@ try{
     const click=async a=>{const modal=page.locator(`#overlay[open] [data-action="${a}"]`);await (await modal.count()?modal:page.locator(`[data-action="${a}"]`)).first().click();};
     const seed=async s=>{await page.evaluate(({key,s})=>localStorage.setItem(key,JSON.stringify(s)),{key:SAVE_KEY,s});await page.reload();await page.locator('h1').waitFor();};
     const choose=async(target,verb,index=0)=>{
+        if(await page.locator('#overlay[open][data-kind="arrival"]').count())await click('close');
         await page.locator(`[data-action="target"][data-id="${target}"]`).click();
         assert.equal(await page.locator('[data-action="verb"]').count(),0,'Choose a tool before showing verbs');
         await page.locator('[data-action="item"]').nth(index).click();

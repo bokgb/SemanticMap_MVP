@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import {chromium} from '@playwright/test';
+import {SAVE_KEY,SCENES,SAMPLES,freshState} from '../exhibition-core.js';
+const base=process.env.TEST_ORIGIN||'http://127.0.0.1:8000',output='work/exhibition-story';await fs.mkdir(output,{recursive:true});
+const report={scenes:[],results:[],errors:[],realAI:false},browser=await chromium.launch();
+try{
+    const page=await browser.newPage({locale:'ja-JP',reducedMotion:'reduce'});page.on('pageerror',e=>report.errors.push(e.message));
+    let requests=0,outcome='partial';
+    await page.route('**/api/gemini',route=>{
+        requests++;const prompt=route.request().postDataJSON().contents[0].parts[0].text;
+        if(!prompt.startsWith('Task: judge.'))return route.fulfill({status:503,body:'offline'});
+        const narrative=outcome==='failure'?'つるに重さをかけてみたが、深くからんだ部分は動かない。ポコも横から様子を確かめるが、石碑は隠れたままだ。ダンベルは無事なので、重さのかけ方を変えるか、別の道具の性質を使ってみよう。':outcome==='success'?'つるがぎしりと鳴り、取っ手にかかった部分が少しずつ外れていく。ポコがすかさず取っ手を回すと、石の門が低い音を立てて開いた。門の向こうから風が流れ込み、洞窟へ続く小道が見える。':'つるがぎしりと鳴り、石碑にかかった葉がゆっくりずれていく。ほこりの下に浅い文字の溝が現れ、ポコが顔を近づけた。門はまだ動かないが、石碑の印を調べれば、開ける仕掛けがわかるかもしれない。';
+        return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify({outcome,toolUse:'ダンベルを重りにしてつるを引っぱり、石碑の前からずらそうとした。',narrative,poco:'重さがかかったところを、ぼくもよく見てみるよ。',itemEffect:'keep',newName:''})}]}}]})});
+    });
+    const items=()=>SAMPLES.slice(0,3).map((item,i)=>({...item,id:'story-'+i,sample:true}));
+    const seed=async state=>{await page.evaluate(({key,state})=>localStorage.setItem(key,JSON.stringify(state)),{key:SAVE_KEY,state});await page.reload();await page.locator('h1').waitFor();};
+    const controls=async()=>assert.ok(await page.evaluate(()=>{const d=document.querySelector('#overlay'),h=d.querySelector('header').getBoundingClientRect(),f=d.querySelector('footer').getBoundingClientRect();return h.top>=0&&f.bottom<=innerHeight&&d.getBoundingClientRect().right<=innerWidth&&document.documentElement.scrollWidth<=innerWidth;}),'Narration scrolls while header and footer stay on screen');
+    const close=()=>page.locator('#overlay-footer [data-action="close"]').click();
+    await page.goto(base+'/exhibition.html');
+    for(const [width,height] of [[320,568],[390,844],[768,1024],[1440,900]]){
+        await page.setViewportSize({width,height});
+        for(let stage=0;stage<3;stage++){
+            const state={...freshState(),phase:stage===0?'prep':'play',stage:stage-1,prepared:3,shots:0,bag:items(),cleared:[0,1,2].map(i=>i<stage),progress:[0,1,2].map(i=>i<stage?2:0)};
+            await seed(state);await page.locator(`[data-action="${stage===0?'depart':'next'}"]`).click();await page.locator('#overlay[data-kind="arrival"][open]').waitFor();
+            assert.equal(await page.locator('#overlay-title').innerText(),SCENES[stage].title);
+            for(const text of [SCENES[stage].lead,SCENES[stage].obstacle,SCENES[stage].clue,SCENES[stage].question])assert.ok((await page.locator('.scene-narration').innerText()).includes(text));
+            const saved=await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY);
+            await page.locator('#overlay-body').evaluate(e=>e.scrollTop=e.scrollHeight);await controls();await page.locator('#overlay-body').evaluate(e=>e.scrollTop=0);
+            await page.screenshot({path:`${output}/arrival-${stage+1}-${width}.png`});await close();assert.ok((await page.locator('.scene-problem').innerText()).includes(SCENES[stage].obstacle));
+            await page.waitForTimeout(250);const before=requests;await page.locator('[data-action="scene"]').click();await close();await page.waitForTimeout(200);assert.equal(requests,before,'Rereading must not call AI');assert.equal(await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY),saved);
+            await page.reload();assert.equal(await page.locator('#overlay[open]').count(),0,'Reload preserves progress without forcing the arrival again');
+            report.scenes.push({stage,width,height,arrival:true,reopenWithoutRequest:true});
+        }
+    }
+    const photo=await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=240;canvas.height=180;const c=canvas.getContext('2d');c.fillStyle='#eee5c9';c.fillRect(0,0,240,180);c.fillStyle='#35483e';c.fillRect(50,80,140,20);c.fillRect(35,45,30,90);c.fillRect(175,45,30,90);return canvas.toDataURL('image/jpeg');});
+    for(const [width,height] of [[320,568],[390,844]]){
+        await page.setViewportSize({width,height});
+        for(const result of ['failure','partial','success']){
+            outcome=result;await seed({...freshState(),phase:'play',stage:0,prepared:3,shots:1,bag:[{id:'weight',word:'ダンベル',kana:'だんべる',traits:['重い','硬い','握れる'],photo}]});
+            await page.locator('[data-action="target"][data-id="vines"]').click();await page.locator('[data-action="item"]').click();await page.locator('[data-verb="動かす"]').click();await page.locator('[data-action="judge"]').click();await page.locator(`#overlay[data-outcome="${result}"]`).waitFor();
+            assert.equal(await page.locator('#overlay .used-tool-copy>strong').innerText(),'ダンベル');assert.ok((await page.locator('.dm-narration').innerText()).includes('つる'));assert.ok((await page.locator('.result-story').innerText()).length>80);assert.ok(await page.locator('.story-next').isVisible());
+            await page.locator('#overlay-body').evaluate(e=>e.scrollTop=e.scrollHeight);await controls();await page.locator('#overlay-body').evaluate(e=>e.scrollTop=0);await page.screenshot({path:`${output}/result-${result}-${width}.png`});await close();report.results.push({outcome:result,width,height});
+        }
+    }
+    assert.deepEqual(report.errors,[]);report.passed=true;
+}catch(error){report.passed=false;report.failure=error.message;process.exitCode=1;}
+finally{await browser.close();await fs.writeFile(output+'/report.json',JSON.stringify(report,null,2));}
+console.log(JSON.stringify(report,null,2));
