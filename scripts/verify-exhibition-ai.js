@@ -14,7 +14,7 @@ try{
     page.on('response',r=>{if(r.url().endsWith('/api/gemini'))report.apiResponses.push({status:r.status()});});
     const click=a=>page.locator(`[data-action="${a}"]`).first().click();
     const save=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),SAVE_KEY);
-    await page.goto(base+'/exhibition.html');await click('start');
+    await page.goto(base+'/exhibition.html');await click('start');await click('opening-skip');
     await page.locator('#camera-file').setInputFiles('assets/sample-photos/pen.jpg');
     await page.locator('#overlay-title').filter({hasText:/道具、みつけた。|写真を届けられなかったよ/}).waitFor({timeout:25000});
     if(!await page.locator('[data-action="store"]').isVisible())throw Error('Real photo recognition did not return a valid item before timeout');

@@ -22,11 +22,23 @@ function stageArt(){
 }
 function bagMarkup(choose=false){return `<div class="bag-grid">${Array.from({length:5},(_,i)=>{const item=state.bag[i];return item?`<button type="button" class="bag-slot ${selection.itemId===item.id&&choose?'selected':''}" data-action="${choose?'item':'inspect'}" data-id="${esc(item.id)}" ${choose?`aria-pressed="${selection.itemId===item.id}"`:''} aria-label="${esc(item.word)}${item.sample?'（サンプル）':''}"><img src="${esc(item.photo)}" alt=""><span>${esc(item.word)}</span>${item.sample?'<small>sample</small>':''}</button>`:`<div class="bag-slot empty ${state.phase==='prep'&&i<3?'to-fill':''}" aria-label="空きスロット"><span>${state.phase==='prep'&&i<3?icon('camera'):'·'}</span></div>`;}).join('')}</div>`;}
 function captureControls(){const disabled=state.shots<1?'disabled':'';return `<div class="capture-row">${button('album',icon('photo')+'<span>写真</span>','capture-alt',`${disabled} aria-label="アルバムから写真を選ぶ"`)}${button('camera',icon('camera'),'shutter',`${disabled} aria-label="ものを撮る"`)}${button('samples',icon('bag')+'<span>サンプル</span>','capture-alt',disabled)}</div>`;}
+const opening=[
+    {scene:'camp',line:'ぼくはポコ。\n森の奥の「精霊のしるし」を探しているんだ。',answer:'精霊のしるし？',voice:'poco-hello'},
+    {scene:'ruins',line:'その前には、開かない門や暗い洞窟がある。\nでも、ぼくは道具を持っていなくて……。',answer:'どうすればいい？',voice:'poco-confused'},
+    {scene:'camp',line:'きみの写真なら、現実のものをここに届けられる。\nペンもパンも、頼もしい道具になるよ。',answer:'写真が、道具に？',voice:'poco-idea'},
+    {scene:'camp',line:'何に、どう使うかは、きみのアイデア次第。\nまずは身近なものを3つ撮って、一緒に冒険しよう！',answer:'いっしょに行こう',voice:'poco-happy'}
+];
+function openingMarkup(){
+    const index=state.openingStep,beat=opening[index];
+    return `<section class="opening-story opening-step-${index}" aria-label="ポコとの出会い"><div class="opening-scene">${worldArt(beat.scene)}<h1 class="sr-only">ポコとの出会い</h1>${button('opening-skip','スキップ','opening-skip')}<div class="opening-poco">${robot}</div>${index===2?`<div class="opening-delivery" aria-label="写真のペンとパンがポコの世界へ届く"><figure class="opening-photo photo-pen"><img src="assets/sample-photos/pen.jpg" alt="ペンの写真"><figcaption>ペン</figcaption></figure><span class="delivery-stitch" aria-hidden="true"></span><figure class="opening-photo photo-bread"><img src="assets/sample-photos/bread.jpg" alt="パンの写真"><figcaption>パン</figcaption></figure></div>`:''}${index===3?`<div class="opening-bag" aria-hidden="true">${icon('bag')}<span>3</span></div>`:''}</div><section class="opening-dialogue" aria-label="ポコの話"><span class="speaker-tab">ポコ</span><p class="opening-line" aria-live="polite">${esc(beat.line).replace(/\n/g,'<br>')}</p><div class="opening-controls">${index?button('opening-back',icon('back'),'icon-button',`aria-label="前の話に戻る"`):'<span class="opening-back-space"></span>'}<span class="opening-dots" aria-label="${index+1} / ${opening.length}">${opening.map((_,i)=>`<i class="${i===index?'current':''}"></i>`).join('')}</span>${button('opening-next',esc(beat.answer),'primary')}</div></section></section>`;
+}
 function render(){
     const scene=SCENES[state.stage];
     document.body.dataset.phase=state.phase;root.className='view-'+state.phase;
     let html='';
-    if(state.phase==='intro'){
+    if(state.phase==='intro'&&Number.isInteger(state.openingStep)){
+        root.className='view-opening';html=openingMarkup();
+    }else if(state.phase==='intro'){
         html=`<section class="intro game-cover">${worldArt('camp')}<div class="cover-title"><p>現実を撮って、冒険しよう。</p><h1>ポコの<br><em>ものの冒険</em></h1></div><div class="cover-poco">${robot}</div><div class="viewfinder" aria-hidden="true"><i></i><i></i><i></i><i></i><span>POCO / 01</span></div><div class="cover-start">${button('start',icon('camera')+'はじめる')}<small>5〜8分の小さな冒険</small><details class="privacy"><summary>写真について</summary><p>写真はGoogle Geminiに送って識別し、この端末に保存します。顔や個人情報は写さないでね。サンプルでも遊べます。</p></details></div></section>`;
     }else if(state.phase==='prep'){
         html=`<section class="preparation"><div class="prep-world">${worldArt('camp')}<div class="scene-heading"><span class="chapter-count">出発のまえに</span><h1>ものを3つ、持っていこう。</h1></div><div class="prep-poco">${robot}</div><div class="scene-bubble">${state.prepared===3?'よし、出発しよう！':'身近なものを撮ってね。'}</div></div><div class="pack-dock"><div class="dock-heading"><h2>${icon('bag')} もちもの</h2><span>${state.prepared}<small> / 3</small></span></div>${bagMarkup()}${state.prepared<3?captureControls():button('depart','冒険に出る', 'primary departure-button')}</div></section>`;
@@ -123,6 +135,7 @@ async function receive(){
     if(token+1!==sequence)return;busy=false;document.body.classList.remove('is-resolving');dialog.close();state.reply=reply;state.replySource=source;state.phase='reply';update();focusMain();audio.play('complete');say('poco-thanks');
 }
 function reset(){cancelRequest();pending=null;dialog.close();state=freshState();selection={target:'',verb:'',itemId:''};notice='';try{localStorage.removeItem(SAVE_KEY);}catch{}render();focusMain();audio.resetDialogue();}
+function finishOpening(){state.openingStep=null;state.phase='prep';notice='';update();focusMain();say('poco-thinking');}
 document.addEventListener('click',event=>{
     const control=event.target.closest('[data-action]');if(!control||control.disabled)return;
     const action=control.dataset.action;
@@ -132,7 +145,10 @@ document.addEventListener('click',event=>{
     if(action==='close'){close();return;}
     if(busy)return;
     switch(action){
-        case 'start':if(state.phase==='intro'){state.phase='prep';notice='';update();focusMain();say('poco-hello');}break;
+        case 'start':if(state.phase==='intro'){state.openingStep=0;notice='';update();focusMain();say(opening[0].voice);}break;
+        case 'opening-next':if(state.phase==='intro'&&Number.isInteger(state.openingStep)){if(state.openingStep<opening.length-1){state.openingStep++;update();say(opening[state.openingStep].voice);if(state.openingStep===2)audio.play('complete');}else finishOpening();}break;
+        case 'opening-back':if(state.phase==='intro'&&state.openingStep>0){state.openingStep--;update();say(opening[state.openingStep].voice);}break;
+        case 'opening-skip':if(state.phase==='intro'&&Number.isInteger(state.openingStep))finishOpening();break;
         case 'camera':case 'album':if(canCapture()){if(dialog.open)close();$(action==='camera'?'#camera-file':'#album-file').click();}break;
         case 'samples':samples();break;
         case 'sample':{if(!canCapture())break;const s=SAMPLES[Number(control.dataset.index)];if(s)review({...s,traits:[...s.traits],id:uid(),sample:true});break;}

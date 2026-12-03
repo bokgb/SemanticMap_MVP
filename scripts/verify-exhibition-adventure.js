@@ -58,7 +58,7 @@ try{
     await page.evaluate(()=>{localStorage.setItem('kotoba-hunter-progress-v1','experiment-sentinel');localStorage.setItem('kotoba-hunter-sound-v1','off');localStorage.setItem('research-sentinel','keep');});
     await page.screenshot({path:out+'/01-intro-mobile.png',fullPage:true});await within();
     await click('sound');assert.equal(await page.evaluate(()=>localStorage.getItem('kotoba-hunter-sound-v1')),'off');
-    await click('start');assert.equal((await save()).shots,3);
+    await click('start');await click('opening-skip');assert.equal((await save()).shots,3);
     apiMode='unrecognized';await page.locator('#camera-file').setInputFiles('assets/sample-photos/pen.jpg');await page.getByText('撮影回数は減っていません。',{exact:true}).waitFor();assert.equal((await save()).shots,3);await click('close');
     apiMode='photo';await page.locator('#camera-file').setInputFiles('assets/sample-photos/pen.jpg');await page.locator('[data-action="store"]').waitFor();
     assert.equal(lastRequest.contents[0].parts[1].inline_data.mime_type,'image/jpeg');assert.ok(lastRequest.contents[0].parts[1].inline_data.data.length<500000);
@@ -89,10 +89,10 @@ try{
     assert.equal(await page.evaluate(()=>localStorage.getItem('kotoba-hunter-progress-v1')),'experiment-sentinel');assert.equal(await page.evaluate(()=>localStorage.getItem('research-sentinel')),'keep');assert.equal(await page.evaluate(()=>localStorage.getItem('kotoba-hunter-sound-v1')),'off');
     await page.reload();await page.locator('[data-action="start"]').waitFor();
     // Real local API, with no provider configuration: recover through sample path.
-    await page.unroute('**/api/gemini');await click('start');await page.locator('#album-file').setInputFiles('assets/sample-photos/pen.jpg');await page.getByText('撮影回数は減っていません。',{exact:true}).waitFor();assert.equal((await save()).shots,3);await click('samples');await page.locator('[data-action="sample"]').first().click();await click('store');assert.equal((await save()).bag.length,1);
+    await page.unroute('**/api/gemini');await click('start');await click('opening-skip');await page.locator('#album-file').setInputFiles('assets/sample-photos/pen.jpg');await page.getByText('撮影回数は減っていません。',{exact:true}).waitFor();assert.equal((await save()).shots,3);await click('samples');await page.locator('[data-action="sample"]').first().click();await click('store');assert.equal((await save()).bag.length,1);
     for(const width of [320,390,768]){await page.setViewportSize({width,height:844});await within();await seed(play());await choose('gate','開ける');await within();}
     // Quota/storage errors remain playable and are honestly labelled.
-    await page.addInitScript(()=>{Storage.prototype.setItem=()=>{throw new DOMException('Quota exceeded','QuotaExceededError');};});await page.reload();await page.locator('h1').waitFor();await click('reset');await click('confirm-reset');await click('start');await page.locator('#save-notice').waitFor();await addSample(0);
+    await page.addInitScript(()=>{Storage.prototype.setItem=()=>{throw new DOMException('Quota exceeded','QuotaExceededError');};});await page.reload();await page.locator('h1').waitFor();await click('reset');await click('confirm-reset');await click('start');await click('opening-skip');await page.locator('#save-notice').waitFor();await addSample(0);
     assert.deepEqual(errors,[]);
     reports.push('Browser passed: JPEG upload + structured request, recognition rejection without credit loss, sample setup, refresh, failure/partial/success, full bag cancel + replace, malformed AI fallback, letter/send/reply, modal scrolling, 320/390/768/1440 widths, request cancellation + timeout, assistance, reset isolation, unavailable real local API, storage quota recovery.');
     await context.close();

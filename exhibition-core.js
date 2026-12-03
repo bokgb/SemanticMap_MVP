@@ -12,13 +12,14 @@ export const SAMPLES = [
     {word:'葉っぱ',kana:'はっぱ',traits:['軽い','緑','飾れる'],photo:'assets/sample-photos/leaf.jpg'},
     {word:'コーラ',kana:'こーら',traits:['飲める','液体','容器'],photo:'assets/sample-photos/cola.png'}
 ];
-export const freshState = () => ({version:1,phase:'intro',stage:-1,shots:3,prepared:0,bag:[],log:[],attempts:[0,0,0],progress:[0,0,0],cleared:[false,false,false],letter:'',reply:'',replySource:'',startedAt:Date.now()});
+export const freshState = () => ({version:1,phase:'intro',openingStep:null,stage:-1,shots:3,prepared:0,bag:[],log:[],attempts:[0,0,0],progress:[0,0,0],cleared:[false,false,false],letter:'',reply:'',replySource:'',startedAt:Date.now()});
 export function validItem(item) {
     return item && typeof item.id==='string' && typeof item.word==='string' && item.word.trim().length>0 && item.word.length<=30 && typeof item.kana==='string' && item.kana.length<=40 && Array.isArray(item.traits) && item.traits.length<=6 && item.traits.every(t=>typeof t==='string'&&t.length<=40) && typeof item.photo==='string' && item.photo.length<500000 && (/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(item.photo)||SAMPLES.some(s=>s.photo===item.photo));
 }
 export function restoreState(raw) {
     try {
         const s=JSON.parse(raw);
+        if(s?.openingStep!=null&&(!Number.isInteger(s.openingStep)||s.openingStep<0||s.openingStep>3))return null;
         if(!s||s.version!==1||!['intro','prep','play','journal','letter','sent','reply'].includes(s.phase)||!Number.isInteger(s.stage)||s.stage< -1||s.stage>2||!Number.isInteger(s.shots)||s.shots<0||s.shots>6||!Number.isInteger(s.prepared)||s.prepared<0||s.prepared>3||!Array.isArray(s.bag)||s.bag.length>5||!s.bag.every(validItem)||new Set(s.bag.map(i=>i.id)).size!==s.bag.length)return null;
         for(const key of ['attempts','progress','cleared'])if(!Array.isArray(s[key])||s[key].length!==3)return null;
         if(!s.attempts.every(n=>Number.isInteger(n)&&n>=0&&n<=50)||!s.progress.every(n=>Number.isInteger(n)&&n>=0&&n<=2)||!s.cleared.every(b=>typeof b==='boolean'))return null;

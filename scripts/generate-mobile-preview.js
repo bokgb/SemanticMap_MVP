@@ -22,6 +22,7 @@ try {
 
 const routes = [
   { path: '/exhibition.html', title: '日语展出版 · 冒险开场', readySelector: '[data-action="start"]', adventurePreview:'intro' },
+  { path: '/exhibition.html', title: '日语展出版 · ポコ介绍照片的力量', readySelector: '.opening-dialogue', adventurePreview:'opening' },
   { path: '/exhibition.html', title: '日语展出版 · 初始3件道具', readySelector: '[data-action="depart"]', adventurePreview:'prep' },
   { path: '/exhibition.html', title: '日语展出版 · 遗迹与行动组合', readySelector: '.scene-art', adventurePreview:'play' },
   { path: '/', title: '首次进入 · 拍照、音效与定位授权', readySelector: '#courier-dialog.before-play[open]', beforePlay:true, locationPermission:'prompt' },
@@ -244,7 +245,8 @@ function openFile(filePath) {
 async function captureRoute(context, route) {
   const page = await context.newPage();
   if(route.adventurePreview){
-    const saved=newAdventure();saved.phase=route.adventurePreview;
+    const saved=newAdventure();saved.phase=route.adventurePreview==='opening'?'intro':route.adventurePreview;
+    if(route.adventurePreview==='opening')saved.openingStep=2;
     if(saved.phase!=='intro'){saved.prepared=3;saved.shots=saved.phase==='play'?1:0;saved.bag=adventureSamples.slice(0,3).map((s,i)=>({...s,id:'preview-item-'+i,sample:true}));}
     if(saved.phase==='play')saved.stage=0;
     await page.addInitScript(({key,saved})=>localStorage.setItem(key,JSON.stringify(saved)),{key:adventureKey,saved});
@@ -264,6 +266,7 @@ async function captureRoute(context, route) {
   }
   await page.goto(`${baseURL}${route.path}`, { waitUntil: 'domcontentloaded' });
   await page.locator(route.readySelector).waitFor({ state: 'visible', timeout: 15000 });
+  if(route.adventurePreview==='opening')await page.locator('.opening-photo img').evaluateAll(images=>Promise.all(images.map(image=>image.decode())));
   if(route.adventurePreview==='play'){
     await page.locator('[data-action="target"][data-id="tablet"]').click();
     await page.locator('[data-action="verb"][data-verb="調べる"]').click();

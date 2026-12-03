@@ -35,6 +35,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\start-exhibition.ps1
 
 新增场景模块 `exhibition-world.js`。已检查三关全部9个对象可点选、选动作和照片、选中的照片出现、重新选择动作，以及320×568、390×844、768×1024、1440×900四种尺寸中主操作无需滚动且不溢出。截图和布局报告位于 `work/exhibition-game2/`。
 
+开场随后增加四段由玩家点击推进的ポコ对话：寻找精灵的印记、遇到石门和洞窟、用照片把现实物品送进这个世界、准备3件道具。可以返回或跳过；开场进度随存档保存，不扣拍摄次数、不调用AI。旧存档继续原来的关卡，不强制重看。已验证四种屏幕尺寸、返回、跳过、刷新恢复、进入拍摄准备和旧存档兼容；报告与截图位于 `work/exhibition-opening/`。
+
 ## 改动边界
 
 主要新增 `exhibition.html`、`exhibition.css`、`exhibition.js`、`exhibition-core.js`、`assets/exhibition-poco.svg`、两份验证脚本和启动脚本。
