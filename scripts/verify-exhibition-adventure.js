@@ -47,8 +47,14 @@ try{
     const context=await browser.newContext({viewport:{width:390,height:844},locale:'ja-JP',reducedMotion:'reduce'});
     const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
     let apiMode='photo',lastRequest;
-    await page.route('**/api/gemini',async route=>{
+    const mockApi=async route=>{
         lastRequest=route.request().postDataJSON();
+        const prompt=lastRequest.contents[0].parts[0].text;
+        if(prompt.startsWith('Task: actions.')){
+            const {target,item}=JSON.parse(prompt.match(/Data: (.*)$/s)[1]);
+            const verbs=target.id==='memory'?['書く','伝える']:target.id==='monster'?['渡す','見せる']:target.id==='vines'?['動かす','調べる']:target.id==='gate'?['開ける','調べる']:['調べる','なぞる'];
+            return route.fulfill(response({verbs}));
+        }
         if(apiMode==='offline')return route.fulfill({status:503,body:'offline'});
         if(apiMode==='slow')return; // Browser AbortController must end this pending request.
         if(apiMode==='bad')return route.fulfill(response({outcome:'win'}));
@@ -57,7 +63,8 @@ try{
         if(apiMode==='photo')return route.fulfill(response({recognized:true,word:'ペン',kana:'ぺん',traits:['書ける','細い']}));
         const data=JSON.parse(lastRequest.contents[0].parts[0].text.match(/Player data: (.*)\. Outcome success/s)[1]);
         return route.fulfill(response({...judgment(apiMode),toolUse:`${data.item.word}を使って${data.target}に「${data.verb}」を試した。`}));
-    });
+    };
+    await page.route('**/api/gemini',mockApi);
     const save=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),SAVE_KEY);
     const click=async a=>{const modal=page.locator(`#overlay[open] [data-action="${a}"]`);await (await modal.count()?modal:page.locator(`[data-action="${a}"]`)).first().click();};
     const seed=async s=>{await page.evaluate(({key,s})=>localStorage.setItem(key,JSON.stringify(s)),{key:SAVE_KEY,s});await page.reload();await page.locator('h1').waitFor();};
@@ -108,13 +115,15 @@ try{
     // Real local API, with no provider configuration: recover through sample path.
     await page.unroute('**/api/gemini');await click('start');await click('opening-skip');await page.locator('#album-file').setInputFiles('assets/sample-photos/pen.jpg');await page.getByText('撮影回数は減っていません。',{exact:true}).waitFor();assert.equal((await save()).shots,3);await click('samples');await page.locator('[data-action="sample"]').first().click();await click('store');assert.equal((await save()).bag.length,1);
     // Object → tool → verb, backtracking and fresh photos preserve the intended context.
+    await page.route('**/api/gemini',mockApi);
     await seed(play());await choose('vines','動かす');await click('rechoose');
     assert.equal(await page.locator('[data-action="verb"]').count(),0);
     assert.equal(await page.locator('[data-action="target"][data-id="vines"]').getAttribute('aria-pressed'),'true');
     await page.locator('[data-action="item"]').nth(1).click();
     assert.ok((await page.locator('.dock-heading h2').innerText()).includes('パン'));
     assert.equal(await page.locator('[data-action="judge"]').isEnabled(),false);
-    await page.locator('[data-action="verb"][data-verb="切る"]').click();
+    await page.locator('[data-action="verb"][data-verb="動かす"]').click();
+    assert.equal(await page.locator('[data-action="verb"][data-verb="切る"]').count(),0,'Bread must not offer cutting');
     await page.locator('[data-action="verb"][data-verb="調べる"]').click();
     assert.equal(await page.locator('[data-action="verb"][aria-pressed="true"]').innerText(),'調べる');
     assert.ok((await page.locator('.dock-heading h2').innerText()).includes('パン'));
@@ -122,7 +131,6 @@ try{
     assert.equal(await page.locator('[data-action="item"]').count(),0);
     assert.equal(await page.locator('[data-action="target"][aria-pressed="true"]').count(),0);
     await page.locator('[data-action="target"][data-id="vines"]').click();apiMode='photo';
-    await page.route('**/api/gemini',route=>route.fulfill(response({recognized:true,word:'ペン',kana:'ぺん',traits:['書ける','細い']})));
     await page.locator('#camera-file').setInputFiles('assets/sample-photos/pen.jpg');await page.locator('[data-action="store"]').waitFor();await click('store');
     assert.equal((await save()).shots,0);assert.equal((await save()).bag.length,4);
     assert.equal(await page.locator('[data-action="target"][data-id="vines"]').getAttribute('aria-pressed'),'true');

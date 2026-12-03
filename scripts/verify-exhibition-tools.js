@@ -9,7 +9,7 @@ const output='work/exhibition-tools';await fs.mkdir(output,{recursive:true});
 const cases=[
     {id:'dumbbell',word:'ダンベル',traits:['重い','硬い','握れる'],stage:0,target:'vines',targetName:'つる',verb:'動かす',progress:1,outcome:'partial',toolUse:'ダンベルを重りにしてつるを引っぱり、石碑にかかる部分をずらした。',narrative:'石碑の文字が見えるようになった。'},
     {id:'scissors',word:'ハサミ',traits:['刃がある','切れる','金属'],stage:0,target:'vines',targetName:'つる',verb:'切る',outcome:'success',toolUse:'ハサミの刃でつるを切り、門の取っ手にからんだ部分を取りのぞいた。',narrative:'取っ手が自由に動くようになった。'},
-    {id:'bread',word:'パン',traits:['食べられる','やわらかい'],stage:0,target:'vines',targetName:'つる',verb:'切る',outcome:'failure',toolUse:'パンをつるに押し当てたが、やわらかく刃もないため切れなかった。',narrative:'つるは残ったままだ。'},
+    {id:'bread',word:'パン',traits:['食べられる','やわらかい'],stage:0,target:'vines',targetName:'つる',verb:'調べる',outcome:'failure',toolUse:'パンを使ってつるを調べようとしたが、やわらかいため葉をよけられなかった。',narrative:'つるは残ったままだ。'},
     {id:'consumed',word:'パン',traits:['食べられる'],stage:1,target:'monster',targetName:'魔物',verb:'渡す',outcome:'success',effect:'consume',toolUse:'パンを魔物に差し出すと、おいしそうに食べはじめた。',narrative:'魔物が道をあけてくれた。'},
     {id:'transformed',word:'コーラ',traits:['飲める','容器'],stage:2,target:'spirit',targetName:'精霊',verb:'渡す',outcome:'partial',effect:'transform',newName:'空の容器',toolUse:'コーラを精霊に渡すと、飲み終えた空の容器を返してくれた。',narrative:'少しなかよくなれた。'},
     {id:'generic-rejected',word:'ダンベル',traits:['重い','硬い'],stage:0,target:'vines',targetName:'つる',verb:'動かす',outcome:'partial',generic:true,narrative:'つるを動かすと、石碑の文字がさらに見やすくなった。'}
@@ -19,7 +19,11 @@ try{
     const page=await browser.newPage({viewport:{width:390,height:844},locale:'ja-JP',reducedMotion:'reduce'});
     page.on('pageerror',e=>report.errors.push(e.message));
     let active;
-    if(!live)await page.route('**/api/gemini',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify({outcome:active.outcome,...(!active.generic?{toolUse:active.toolUse}:{}),narrative:active.narrative,poco:'道具の特徴を生かせたね。',itemEffect:active.effect||'keep',newName:active.newName||''})}]}}]})}));
+    if(!live)await page.route('**/api/gemini',route=>{
+        const actions=route.request().postDataJSON().contents[0].parts[0].text.startsWith('Task: actions.');
+        const result=actions?{verbs:[active.verb]}:{outcome:active.outcome,...(!active.generic?{toolUse:active.toolUse}:{}),narrative:active.narrative,poco:'道具の特徴を生かせたね。',itemEffect:active.effect||'keep',newName:active.newName||''};
+        return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify(result)}]}}]})});
+    });
     await page.goto(base+'/exhibition.html');
     for(const test of live?cases.slice(0,3):cases){
         active=test;
@@ -34,7 +38,13 @@ try{
         const state={...freshState(),phase:'play',stage:test.stage,prepared:3,shots:1,bag:[{id:'tool-fixture',word:test.word,kana:'',traits:test.traits,photo}]};
         if(test.progress){state.progress[test.stage]=test.progress;state.attempts[test.stage]=1;}
         await page.evaluate(({key,state})=>localStorage.setItem(key,JSON.stringify(state)),{key:SAVE_KEY,state});await page.reload();
-        await page.locator(`[data-action="target"][data-id="${test.target}"]`).click();await page.locator('[data-action="item"]').click();await page.locator(`[data-action="verb"][data-verb="${test.verb}"]`).click();await page.locator('[data-action="judge"]').click();
+        await page.locator(`[data-action="target"][data-id="${test.target}"]`).click();await page.locator('[data-action="item"]').click();
+        await page.locator('[data-action-source="ai"], [data-action-source="fallback"]').waitFor({timeout:15000});
+        if(live&&!await page.locator('[data-action="verb"]').count()){
+            assert.equal(test.id,'bread');assert.ok(await page.getByRole('button',{name:'別の道具を選ぶ'}).isVisible());
+            report.cases.push({id:test.id,word:test.word,target:test.targetName,outcome:'no-matching-action',source:await page.locator('[data-action-source]').getAttribute('data-action-source')});continue;
+        }
+        const expected=page.locator(`[data-action="verb"][data-verb="${test.verb}"]`);await (await expected.count()?expected:page.locator('[data-action="verb"]').first()).click();await page.locator('[data-action="judge"]').click();
         await page.locator('#overlay[data-outcome]').waitFor({timeout:20000});
         const saved=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),SAVE_KEY),entry=saved.log.at(-1);
         assert.ok(entry.toolUse.includes(test.word)&&entry.toolUse.includes(test.targetName));assert.equal(entry.source,test.generic?'fallback':'ai');
