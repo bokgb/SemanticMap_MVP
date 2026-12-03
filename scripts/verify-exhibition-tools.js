@@ -34,7 +34,7 @@ try{
         const state={...freshState(),phase:'play',stage:test.stage,prepared:3,shots:1,bag:[{id:'tool-fixture',word:test.word,kana:'',traits:test.traits,photo}]};
         if(test.progress){state.progress[test.stage]=test.progress;state.attempts[test.stage]=1;}
         await page.evaluate(({key,state})=>localStorage.setItem(key,JSON.stringify(state)),{key:SAVE_KEY,state});await page.reload();
-        await page.locator(`[data-action="target"][data-id="${test.target}"]`).click();await page.locator(`[data-action="verb"][data-verb="${test.verb}"]`).click();await page.locator('[data-action="item"]').click();await page.locator('[data-action="judge"]').click();
+        await page.locator(`[data-action="target"][data-id="${test.target}"]`).click();await page.locator('[data-action="item"]').click();await page.locator(`[data-action="verb"][data-verb="${test.verb}"]`).click();await page.locator('[data-action="judge"]').click();
         await page.locator('#overlay[data-outcome]').waitFor({timeout:20000});
         const saved=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),SAVE_KEY),entry=saved.log.at(-1);
         assert.ok(entry.toolUse.includes(test.word)&&entry.toolUse.includes(test.targetName));assert.equal(entry.source,test.generic?'fallback':'ai');

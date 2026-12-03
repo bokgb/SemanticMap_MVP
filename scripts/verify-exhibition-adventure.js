@@ -61,7 +61,14 @@ try{
     const save=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),SAVE_KEY);
     const click=async a=>{const modal=page.locator(`#overlay[open] [data-action="${a}"]`);await (await modal.count()?modal:page.locator(`[data-action="${a}"]`)).first().click();};
     const seed=async s=>{await page.evaluate(({key,s})=>localStorage.setItem(key,JSON.stringify(s)),{key:SAVE_KEY,s});await page.reload();await page.locator('h1').waitFor();};
-    const choose=async(target,verb,index=0)=>{await page.locator(`[data-action="target"][data-id="${target}"]`).click();await page.locator(`[data-action="verb"][data-verb="${verb}"]`).click();await page.locator('[data-action="item"]').nth(index).click();};
+    const choose=async(target,verb,index=0)=>{
+        await page.locator(`[data-action="target"][data-id="${target}"]`).click();
+        assert.equal(await page.locator('[data-action="verb"]').count(),0,'Choose a tool before showing verbs');
+        await page.locator('[data-action="item"]').nth(index).click();
+        assert.equal(await page.locator('[data-action="judge"]').isEnabled(),false,'A new tool needs a verb');
+        await page.locator(`[data-action="verb"][data-verb="${verb}"]`).click();
+        assert.ok(await page.locator('[data-action="judge"]').isEnabled());
+    };
     const addSample=async index=>{await click('samples');await page.locator(`[data-action="sample"][data-index="${index}"]`).click();await click('store');};
     const within=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'No horizontal overflow');
     await page.goto(base+'/exhibition.html');await page.locator('[data-action="start"]').waitFor();
@@ -79,9 +86,9 @@ try{
     apiMode='partial';await click('judge');await page.locator('#overlay[open][data-outcome="partial"]').waitFor();assert.equal((await save()).progress[0],1);await click('close');assert.ok(await page.locator('[data-action="assist"]').isVisible());
     await page.screenshot({path:out+'/03-ruins-partial.png',fullPage:true});
     await click('judge');await page.locator('#overlay[open][data-outcome="partial"]').waitFor();await click('close');assert.ok((await save()).cleared[0]);await click('next');assert.equal((await save()).shots,2);
-    await choose('monster','渡す');await addSample(3);await addSample(4);assert.equal((await save()).bag.length,5);assert.equal((await save()).shots,0);
+    await choose('monster','渡す');await click('rechoose');await addSample(3);assert.equal(await page.locator('[data-action="judge"]').isEnabled(),false);await click('rechoose');await addSample(4);assert.equal((await save()).bag.length,5);assert.equal((await save()).shots,0);
     await choose('monster','渡す',1);apiMode='success';await click('judge');await page.locator('#overlay[open][data-outcome="success"]').waitFor();await click('close');await click('next');assert.equal((await save()).shots,1);
-    await choose('memory','書く');await click('samples');await page.locator('[data-action="sample"][data-index="0"]').click();await page.getByText('バッグがいっぱいです。入れ替える道具を選んでね。').waitFor();await click('close');assert.equal((await save()).shots,1);
+    await choose('memory','書く');await click('rechoose');await click('samples');await page.locator('[data-action="sample"][data-index="0"]').click();await page.getByText('バッグがいっぱいです。入れ替える道具を選んでね。').waitFor();await click('close');assert.equal((await save()).shots,1);
     await click('samples');await page.locator('[data-action="sample"][data-index="0"]').click();await page.locator('[data-action="replace"]').first().click();assert.equal((await save()).shots,0);assert.equal((await save()).bag.length,5);
     await choose('memory','書く');await within();await page.screenshot({path:out+'/04-altar-action.png',fullPage:true});
     apiMode='bad';await click('judge');await page.locator('#overlay[open][data-outcome="success"]').waitFor();assert.equal((await save()).log.at(-1).source,'fallback');await click('close');await click('next');await click('write');
@@ -100,11 +107,38 @@ try{
     await page.reload();await page.locator('[data-action="start"]').waitFor();
     // Real local API, with no provider configuration: recover through sample path.
     await page.unroute('**/api/gemini');await click('start');await click('opening-skip');await page.locator('#album-file').setInputFiles('assets/sample-photos/pen.jpg');await page.getByText('撮影回数は減っていません。',{exact:true}).waitFor();assert.equal((await save()).shots,3);await click('samples');await page.locator('[data-action="sample"]').first().click();await click('store');assert.equal((await save()).bag.length,1);
-    for(const width of [320,390,768]){await page.setViewportSize({width,height:844});await within();await seed(play());await choose('gate','開ける');await within();}
+    // Object → tool → verb, backtracking and fresh photos preserve the intended context.
+    await seed(play());await choose('vines','動かす');await click('rechoose');
+    assert.equal(await page.locator('[data-action="verb"]').count(),0);
+    assert.equal(await page.locator('[data-action="target"][data-id="vines"]').getAttribute('aria-pressed'),'true');
+    await page.locator('[data-action="item"]').nth(1).click();
+    assert.ok((await page.locator('.dock-heading h2').innerText()).includes('パン'));
+    assert.equal(await page.locator('[data-action="judge"]').isEnabled(),false);
+    await page.locator('[data-action="verb"][data-verb="切る"]').click();
+    await page.locator('[data-action="verb"][data-verb="調べる"]').click();
+    assert.equal(await page.locator('[data-action="verb"][aria-pressed="true"]').innerText(),'調べる');
+    assert.ok((await page.locator('.dock-heading h2').innerText()).includes('パン'));
+    await click('rechoose');await click('rechoose');
+    assert.equal(await page.locator('[data-action="item"]').count(),0);
+    assert.equal(await page.locator('[data-action="target"][aria-pressed="true"]').count(),0);
+    await page.locator('[data-action="target"][data-id="vines"]').click();apiMode='photo';
+    await page.route('**/api/gemini',route=>route.fulfill(response({recognized:true,word:'ペン',kana:'ぺん',traits:['書ける','細い']})));
+    await page.locator('#camera-file').setInputFiles('assets/sample-photos/pen.jpg');await page.locator('[data-action="store"]').waitFor();await click('store');
+    assert.equal((await save()).shots,0);assert.equal((await save()).bag.length,4);
+    assert.equal(await page.locator('[data-action="target"][data-id="vines"]').getAttribute('aria-pressed'),'true');
+    assert.ok((await page.locator('.dock-heading h2').innerText()).includes('ペン'));
+    assert.equal(await page.locator('[data-action="judge"]').isEnabled(),false);
+    for(const [width,height] of [[320,568],[390,844],[768,1024],[1440,900]]){
+        await page.setViewportSize({width,height});await seed(play());await within();
+        await page.locator('[data-action="target"][data-id="vines"]').click();await page.screenshot({path:`${out}/order-${width}-tool.png`});
+        await page.locator('[data-action="item"]').first().click();await page.locator('[data-action="verb"][data-verb="動かす"]').click();await within();
+        assert.ok(await page.locator('.control-dock button').evaluateAll(buttons=>buttons.every(button=>{const b=button.getBoundingClientRect();return b.top>=0&&b.bottom<=innerHeight;})),'Tool, verb and confirm controls remain within the screen');
+        await page.screenshot({path:`${out}/order-${width}-verb.png`});
+    }
     // Quota/storage errors remain playable and are honestly labelled.
     await page.addInitScript(()=>{Storage.prototype.setItem=()=>{throw new DOMException('Quota exceeded','QuotaExceededError');};});await page.reload();await page.locator('h1').waitFor();await click('reset');await click('confirm-reset');await click('start');await click('opening-skip');await page.locator('#save-notice').waitFor();await addSample(0);
     assert.deepEqual(errors,[]);
-    reports.push('Browser passed: JPEG upload + structured request, recognition rejection without credit loss, sample setup, refresh, failure/partial/success, full bag cancel + replace, malformed AI fallback, letter/send/reply, modal scrolling, 320/390/768/1440 widths, request cancellation + timeout, assistance, reset isolation, unavailable real local API, storage quota recovery.');
+    reports.push('Browser passed: object → tool → verb, backtracking, changing verbs keeps the tool, newly photographed tool keeps the target and requires a verb; JPEG upload + structured request, recognition rejection without credit loss, sample setup, refresh, failure/partial/success, full bag cancel + replace, malformed AI fallback, letter/send/reply, modal scrolling, 320/390/768/1440 widths, request cancellation + timeout, assistance, reset isolation, unavailable real local API, storage quota recovery.');
     await context.close();
 }finally{await browser.close();}
 await fs.writeFile(out+'/report.json',JSON.stringify({at:new Date().toISOString(),reports,errors,realProviderVerified:false},null,2));

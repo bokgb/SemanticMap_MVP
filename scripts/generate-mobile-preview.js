@@ -269,8 +269,8 @@ async function captureRoute(context, route) {
   if(route.adventurePreview==='opening')await page.locator('.opening-photo img').evaluateAll(images=>Promise.all(images.map(image=>image.decode())));
   if(route.adventurePreview==='play'){
     await page.locator('[data-action="target"][data-id="tablet"]').click();
-    await page.locator('[data-action="verb"][data-verb="調べる"]').click();
     await page.locator('[data-action="item"]').first().click();
+    await page.locator('[data-action="verb"][data-verb="調べる"]').click();
   }
   if(route.weekExplore)await page.locator('[data-week="explore"]').click();
   if(route.freeLocate){await page.locator('[data-free="locate"]').click();await page.waitForFunction(()=>document.querySelector('.free-map-empty')===null);await page.locator('[data-free="list"]').first().click();await page.locator('[data-free="select"]').first().click();}

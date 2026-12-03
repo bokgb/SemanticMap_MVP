@@ -23,14 +23,17 @@ try{
     for(const index of [1,2]){await click('samples');await page.locator(`[data-action="sample"][data-index="${index}"]`).click();await click('store');}
     await click('depart');
     for(const [stage,target,verb,index] of [[0,'tablet','調べる',0],[1,'monster','渡す',1],[2,'spirit','渡す',-1]]){
-        await page.locator(`[data-action="target"][data-id="${target}"]`).click();await page.locator(`[data-action="verb"][data-verb="${verb}"]`).click();
+        await page.locator(`[data-action="target"][data-id="${target}"]`).click();
         const items=page.locator('[data-action="item"]');await (index<0?items.last():items.nth(index)).click();
+        await page.locator(`[data-action="verb"][data-verb="${verb}"]`).click();
         for(let n=0;n<2;n++){
             await click('judge');await page.locator('.result-symbol').waitFor({timeout:25000});await click('close');
             const s=await save();report.stages.push({stage,attempt:n+1,...s.log.at(-1)});
             if(s.cleared[stage])break;
             // If an item was consumed/transformed, choose a remaining one for the second idea.
-            if(!await page.locator('[data-action="judge"]').isEnabled())await page.locator('[data-action="item"]').first().click();
+            if(!await page.locator('[data-action="judge"]').isVisible()||!await page.locator('[data-action="judge"]').isEnabled()){
+                await page.locator('[data-action="item"]').first().click();await page.locator(`[data-action="verb"][data-verb="${verb}"]`).click();
+            }
         }
         if(!(await save()).cleared[stage])await click('assist');
         await page.screenshot({path:output+`/live-stage-${stage+1}.png`,fullPage:true});await click('next');
