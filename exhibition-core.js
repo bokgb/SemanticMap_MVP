@@ -1,6 +1,6 @@
 // Exhibition rules are independent of the experiment and research stores.
 import {candidateVerbs,CUSTOM_VERB,validCustomIdea,isCompanion} from './exhibition-actions.js?v=journey33';
-import {storyEvent,storyOptions,storyEnding,STORY_TAGS,STORY_VISUALS,DISCOVERIES} from './exhibition-story.js?v=journey33';
+import {storyEvent,storyOptions,STORY_TAGS,STORY_VISUALS,DISCOVERIES} from './exhibition-story.js?v=journey33';
 import {WORLD_CHANGES,allowedWorldChanges,episodeFacts,episodeGoal,episodeResult,isSceneExit} from './exhibition-episodes.js?v=journey33';
 export const SAVE_KEY = 'semantic-map-adventure-exhibition-v01';
 export const SCENES = [
@@ -34,7 +34,7 @@ export const SAMPLES = [
     LEGACY_SAMPLES[0],LEGACY_SAMPLES[1],
     {word:'ハンカチ',kana:'はんかち',traits:['布','柔らかい','拭ける','結べる'],photo:'assets/exhibition-items/cloth.svg'}
 ];
-export const freshState = () => ({version:1,phase:'intro',openingStep:null,openingLine:0,stage:-1,shots:3,prepared:0,bag:[],log:[],discoveries:[],attempts:[0,0,0],progress:[0,0,0],cleared:[false,false,false],letter:'',reply:'',replySource:'',replyAuthor:'spirit',startedAt:Date.now()});
+export const freshState = () => ({version:1,phase:'intro',openingStep:null,openingLine:0,stage:-1,shots:3,prepared:0,bag:[],log:[],discoveries:[],attempts:[0,0,0],progress:[0,0,0],cleared:[false,false,false],startedAt:Date.now()});
 export function validItem(item) {
     return item && (item.kind===undefined||['item','companion'].includes(item.kind)) && typeof item.id==='string' && typeof item.word==='string' && item.word.trim().length>0 && item.word.length<=30 && typeof item.kana==='string' && item.kana.length<=40 && Array.isArray(item.traits) && item.traits.length<=6 && item.traits.every(t=>typeof t==='string'&&t.length<=40) && validPhotoSource(item.photo);
 }
@@ -54,9 +54,10 @@ export function restoreState(raw) {
         if(s.log.some(l=>l.worldChange!==undefined&&!WORLD_CHANGES.includes(l.worldChange)||l.nextHook!==undefined&&(typeof l.nextHook!=='string'||l.nextHook.length>100)))return null;
         if(s.discoveries!==undefined&&(!Array.isArray(s.discoveries)||s.discoveries.length>DISCOVERIES.length||s.discoveries.some(d=>!DISCOVERIES.includes(d))))return null;
         if(s.log.some(l=>l.storyTags!==undefined&&(!Array.isArray(l.storyTags)||l.storyTags.length>STORY_TAGS.length||l.storyTags.some(t=>!STORY_TAGS.includes(t)))||l.visual!==undefined&&!STORY_VISUALS.includes(l.visual)||l.consequence!==undefined&&(typeof l.consequence!=='string'||l.consequence.length>120)))return null;
-        if(['letter','reply','replySource'].some(k=>typeof s[k]!=='string'||s[k].length>2000)||!Number.isFinite(s.startedAt))return null;
+        if(['letter','reply','replySource'].some(k=>s[k]!==undefined&&(typeof s[k]!=='string'||s[k].length>2000))||!Number.isFinite(s.startedAt))return null;
         if(s.phase==='intro'&&(s.stage!==-1||s.prepared!==0)||s.phase==='prep'&&(s.stage!==-1||s.prepared!==s.bag.length)||s.phase==='play'&&(s.stage<0||s.prepared!==3)||['journal','letter','sent','reply'].includes(s.phase)&&!s.cleared.every(Boolean))return null;
-        return s;
+        // Completed saves from the former mail ending resume at the standalone finale.
+        return ['letter','sent','reply'].includes(s.phase)?{...s,phase:'journal'}:s;
     }catch{return null;}
 }
 export function addItem(s,item,replaceId) {
@@ -148,10 +149,4 @@ export function fallbackJudgment(s,action) {
     if(v==='渡す'&&['monster','spirit'].includes(action.target)&&/パン|コーラ|水|お茶|花|菓子/.test(word))return result('success',`${word}を${target}にそっと差し出し、受け取ってもらった。`,action.target==='monster'?'魔物は表情をゆるめ、大きな体をずらして道をあけた。':'精霊は贈りものにほほえみ、きみへ森のしるしを差し出した。','consume');
     if(/飾る|楽しませる/.test(v)&&/花|葉/.test(word))return result(action.target==='altar'||action.target==='spirit'?'success':'partial',`${word}の色や形を生かして${target}を飾り、目を楽しませた。`,action.target==='altar'||action.target==='spirit'?'精霊は飾りの色にほほえみ、きみへ森のしるしを差し出した。':'飾りの色に視線が向いた。注意は引けたが、通り道は変わらない。');
     return result('failure',`${word}で${target}に「${v}」を試したが、うまく作用しなかった。`,'目の前の状況は変わらない。使った道具は、無事に手元に残った。');
-}
-export function fallbackReply(s) {
-    const records=s.log.filter(l=>l.outcome!=='assist'&&SCENES[l.stage].targets.some(t=>t.name===l.target));
-    const words=[...new Set(records.map(l=>l.word))].slice(0,4).join('、')||'身近な道具';
-    const memory=records.filter(l=>l.outcome!=='failure').at(-1);
-    return `冒険者のきみへ\n\n手紙をありがとう。${words}を使った旅のことが、言葉から伝わってきました。${memory?`${SCENES[memory.stage].title}で${memory.word}を使い、${memory.target}に「${memory.verb}」を試した工夫も、森に小さな変化を残しています。`:''}\n${storyEnding(s)}\n${s.letter.trim()?`「${s.letter.trim().slice(0,100)}」という言葉も、大切に受け取りました。`:''}\n森のしるしが、きみの選んだ道を思い出させてくれますように。\n\n森の精霊より`;
 }
