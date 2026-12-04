@@ -1,7 +1,7 @@
 // Exhibition rules are independent of the experiment and research stores.
 import {candidateVerbs,CUSTOM_VERB,validCustomIdea,isCompanion} from './exhibition-actions.js?v=episodes29';
-import {storyEvent,storyOptions,storyEnding,STORY_TAGS,STORY_VISUALS,DISCOVERIES} from './exhibition-story.js?v=episodes29';
-import {WORLD_CHANGES,allowedWorldChanges,episodeGoal,episodeResult,isSceneExit} from './exhibition-episodes.js?v=episodes29';
+import {storyEvent,storyOptions,storyEnding,STORY_TAGS,STORY_VISUALS,DISCOVERIES} from './exhibition-story.js?v=glimpse30';
+import {WORLD_CHANGES,allowedWorldChanges,episodeGoal,episodeResult,isSceneExit} from './exhibition-episodes.js?v=glimpse30';
 export const SAVE_KEY = 'semantic-map-adventure-exhibition-v01';
 export const SCENES = [
     {id:'ruins',title:'古びた遺跡',arrival:'門の奥から「だれか……」。石碑の上には「大きな音に注意」。',lead:'つるにおおわれた門の奥から、小さな声が聞こえる。風の音に混じって、「だれか」と。',
@@ -75,6 +75,7 @@ export function validateJudgment(r,context) {
     if(['transform','damage'].includes(r.itemEffect)&&!r.newName.trim())throw Error('Missing transformed name');
     if(context&&(typeof r.toolUse!=='string'||!r.toolUse.trim()||r.toolUse.length>120||!r.toolUse.includes(context.word)||!r.toolUse.includes(context.target)))throw Error('Missing tool or target in action');
     if(context?.actor==='player'&&!r.toolUse.startsWith('きみは'))throw Error('The player must perform the photographed tool action');
+    if(context?.verb==='切る'&&!/切|斬|断|ちぎ/.test(r.toolUse))throw Error('The selected cutting action must not become pushing');
     if(context?.kind==='companion'&&(typeof r.departure!=='string'||!r.departure.trim()||r.departure.length>100))throw Error('Missing companion departure');
     if(context?.worldChanges&&(!context.worldChanges.includes(r.worldChange)||typeof r.nextHook!=='string'||r.nextHook.length>100||r.outcome==='failure'&&r.worldChange!=='none'))throw Error('Invalid world change or next beat');
     if(context&&/ダンベル|哑铃/.test(context.word)&&!/(光|反射)/.test((context.traits||[]).join(' '))&&/照ら|発光|光を出/.test(r.toolUse+' '+r.narrative))throw Error('The photographed weight is not a light source');

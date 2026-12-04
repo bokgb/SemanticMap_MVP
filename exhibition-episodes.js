@@ -2,8 +2,8 @@
 export const WORLD_CHANGES=['none','gate-ready','rune-read','enter-quiet','enter-force','guardian-calm','lantern-sheltered','path-found','escort-light','leave-guardian','wind-blocked','exit-mark-found','light-connected','exit-aligned'];
 export const CHANGE_HINTS={
     none:'No durable change. Describe the observed response, keep the current obstacle unresolved.',
-    'gate-ready':'The handle/latch is accessible. The gate is STILL CLOSED. A voice behind it warns that wind can extinguish a lamp. Choose how to enter next.',
-    'rune-read':'Dust is cleared: the lower instruction says 取っ手を左へ. The gate is STILL CLOSED. Choose how to enter next.',
+    'gate-ready':'The handle/latch is accessible. The player can now SEE THROUGH AN EXISTING NARROW GAP: a slime shielding a flickering lamp. Wind through the doorway could extinguish it. The gate is NOT fully open and the player remains outside. Ground the reaction and next choice in this visible guardian and lamp; do not use an unexplained anonymous voice.',
+    'rune-read':'Dust is cleared: the lower instruction says 取っ手を左へ. The player notices a narrow gap in the still-closed gate: a slime shielding a flickering lamp can be seen inside. Choose how to enter without blowing out the visible lamp.',
     'enter-quiet':'After an earlier discovery, the player opens the gate slowly, shielding the draft. The cave guardian will not be alerted.',
     'enter-force':'After an earlier discovery, the player pushes the gate wide. A noisy gust alerts the cave guardian.',
     'guardian-calm':'The guardian trusts the player enough to approach. The cracked lantern is NOT repaired. The player may protect it or ask the guardian to guide a sheltered crossing.',
@@ -33,7 +33,7 @@ export function episodeFacts(state){
 }
 export function episodeGoal(state,stage=state.stage){
     const f=episodeFacts(state);
-    if(stage===0)return f.gateReady?{label:'どうやって門を開ける？',next:'門の奥から「風を入れないで」。そっと開ける？ 一気に押す？',step:1}:{label:'門を開ける手がかりを探す',next:'つるの下の取っ手か、石碑の下の印を調べよう。',step:0};
+    if(stage===0)return f.gateReady?{label:'灯を見ながら、どう入ろう？',next:'門のすき間に、灯をかばうスライム。風を当てずに入れるだろうか？',step:1}:{label:'門を開ける手がかりを探す',next:'つるの下の取っ手か、石碑の下の印を調べよう。',step:0};
     if(stage===1){
         if(f.sheltered)return {label:'灯を守って、洞窟の先へ',next:'灯が落ち着いた。スライムと風をよけながら運べそうだ。',step:1};
         if(f.path)return {label:'灯を助ける？ 横道を進む？',next:'足場が見えた。灯を助けてから進むか、この横道を選ぼう。',step:1};
@@ -87,8 +87,8 @@ export function inferWorldChange(state,action,result){
     return 'none';
 }
 const FALLBACK_BEATS={
-    'gate-ready':'取っ手が見えた。門の奥から「風を入れないで」と小さな声。',
-    'rune-read':'ほこりの下に「取っ手を左へ」。門の向こうから、かすかな声がする。',
+    'gate-ready':'取っ手が見えた。門のすき間で、スライムが消えそうな灯をかばっている。',
+    'rune-read':'ほこりの下に「取っ手を左へ」。門のすき間に、灯を守るスライムが見える。',
     'enter-quiet':'きみは風をさえぎりながら門を開けた。奥で、小さな灯が揺れている。',
     'enter-force':'ゴン！ 開いた門から風が吹き込み、洞窟の奥で何かが身を固くした。',
     'guardian-calm':'スライムが身を引いた。「ランタンに風が入るんだ」。割れ目が見える。',

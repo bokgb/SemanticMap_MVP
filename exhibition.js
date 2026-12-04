@@ -1,12 +1,12 @@
 import {createSceneCamera} from './exhibition-camera.js?v=story25';
 import {createActionFeedback} from './exhibition-feedback.js?v=story25';
-import {storyScene,storyFacts,storyOptions,storyEnding} from './exhibition-story.js?v=episodes29';
+import {storyScene,storyFacts,storyOptions,storyEnding} from './exhibition-story.js?v=glimpse30';
 import {createCampAmbience} from './exhibition-ambience.js?v=camp21';
-import {SAVE_KEY,SCENES,SAMPLES,LEGACY_SAMPLES,freshState,restoreState,addItem,enterStage,validateJudgment,applyJudgment,assist,takeStoryChoice,fallbackJudgment,fallbackReply} from './exhibition-core.js?v=episodes29';
-import {worldArt} from './exhibition-world.js?v=tablet26';
+import {SAVE_KEY,SCENES,SAMPLES,LEGACY_SAMPLES,freshState,restoreState,addItem,enterStage,validateJudgment,applyJudgment,assist,takeStoryChoice,fallbackJudgment,fallbackReply} from './exhibition-core.js?v=glimpse30';
+import {worldArt} from './exhibition-world.js?v=glimpse30';
 import {ACTION_CACHE_KEY,ACTION_GUIDANCE,ACTION_VERBS,CUSTOM_VERB,validCustomIdea,availableActions,actionCacheKey,sceneActionSchema,candidateVerbs,validateActions,isCompanion} from './exhibition-actions.js?v=episodes29';
 
-import {WORLD_CHANGES,CHANGE_HINTS,episodeFacts,episodeGoal,allowedWorldChanges} from './exhibition-episodes.js?v=episodes29';
+import {WORLD_CHANGES,CHANGE_HINTS,episodeFacts,episodeGoal,allowedWorldChanges} from './exhibition-episodes.js?v=glimpse30';
 
 const $=s=>document.querySelector(s),root=$('#adventure'),dialog=$('#overlay');
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -97,18 +97,19 @@ const icon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 function stageArt(){
     const stage=state.stage,scene=activeScene(stage),cleared=state.cleared[stage],item=state.bag.find(i=>i.id===selection.itemId);
     const facts=storyFacts(state),storyClasses=[facts.noisy?'guardian-alert':'',facts.friend?'has-friend':'',facts.rescued?'has-rescue':'',facts.rune?'has-rune':'',facts.bypass?'route-bypass':'',state.log.some(l=>l.stage===1&&l.target==='小さな灯'&&(l.worldChange==='lantern-sheltered'||l.worldChange===undefined&&l.outcome!=='failure')&&/包む/.test(l.verb))?'wrapped-lantern':''].join(' ');
-    const prompt=journey?'ひと息ついて、次の一歩へ。':cleared?['道がひらいた。','洞窟の先へ進める。','森のしるしを手に入れた。'][stage]:stage===0&&facts.rune&&!item&&['tablet','gate'].includes(selection.target)?'印の手順で、門を開けられる。':selection.target?item?selection.verb?'このアイデアを試そう。':'どう使う？':'どの道具を使う？':'気になるものをタップ。';
+    const prompt=journey?'ひと息ついて、次の一歩へ。':cleared?['道がひらいた。','洞窟の先へ進める。','森のしるしを手に入れた。'][stage]:stage===0&&facts.gateReady?'門のすき間に、灯を守るスライム。どう入ろう？':stage===0&&facts.rune&&!item&&['tablet','gate'].includes(selection.target)?'印の手順で、門を開けられる。':selection.target?item?selection.verb?'このアイデアを試そう。':'どう使う？':'どの道具を使う？':'気になるものをタップ。';
     const vines=state.log.filter(l=>l.stage===0&&l.target==='つる'&&l.outcome!=='failure'&&l.outcome!=='assist');
     const vinesEffect=stage===0&&(vines.some(l=>l.storyTags?.includes('cut')||l.verb==='切る')?'vines-cut':vines.some(l=>l.storyTags?.includes('shift')||['動かす','重りにする','押す'].includes(l.verb))?'vines-moved':'');
-    return `<section class="scene-art scene-${stage} ${cleared?'cleared':state.progress[stage]?'changed':''} ${vinesEffect||''} ${storyClasses}" aria-label="${esc(scene.title)}">${worldArt(scene.id)}<div class="scene-heading"><span class="chapter-count">${String(stage+1).padStart(2,'0')} / 03</span><h1>${scene.title}</h1><span class="quest-tag">${esc(scene.goalLabel||['声の主を探そう','助ける？ 別の道？','灯をつなごう'][stage])}</span></div><button type="button" class="film-count" data-action="photo-help" aria-label="写真を追加する（撮影あと${state.shots}回）">${icon('camera')}<b>${state.shots}</b></button>${!cleared&&!journey?scene.targets.map(t=>`<button type="button" class="hotspot hotspot-${t.id} ${selection.target===t.id?'selected':''}" data-action="target" data-id="${t.id}" aria-pressed="${selection.target===t.id}" aria-label="${esc(t.name)}"><span class="hotspot-mark"></span><span class="hotspot-label">${esc(t.name)}</span></button>`).join(''):''}${item&&!cleared?`<div class="equipped-photo"><img src="${esc(item.photo)}" alt="${esc(item.word)}"><span>${esc(item.word)}</span></div>`:''}<div class="scene-bubble" role="status">${esc(prompt)}</div>${cleared?'<div class="clear-seal" aria-label="クリア">CLEAR</div>':''}</section>`;
+    return `<section class="scene-art scene-${stage} ${cleared?'cleared':state.progress[stage]?'changed':''} ${vinesEffect||''} ${stage===0&&facts.gateReady?'gate-ready':''} ${storyClasses}" aria-label="${esc(scene.title)}">${worldArt(scene.id)}${stage===0&&facts.gateReady&&!cleared?`<figure class="gate-glimpse" role="img" aria-label="門のすき間から、スライムが揺れる灯をかばっているのが見える">${worldArt('peek')}<figcaption>石の門のすき間</figcaption></figure>`:''}<div class="scene-heading"><span class="chapter-count">${String(stage+1).padStart(2,'0')} / 03</span><h1>${scene.title}</h1><span class="quest-tag">${esc(scene.goalLabel||['声の主を探そう','助ける？ 別の道？','灯をつなごう'][stage])}</span></div><button type="button" class="film-count" data-action="photo-help" aria-label="写真を追加する（撮影あと${state.shots}回）">${icon('camera')}<b>${state.shots}</b></button>${!cleared&&!journey?scene.targets.map(t=>`<button type="button" class="hotspot hotspot-${t.id} ${selection.target===t.id?'selected':''}" data-action="target" data-id="${t.id}" aria-pressed="${selection.target===t.id}" aria-label="${esc(t.name)}"><span class="hotspot-mark"></span><span class="hotspot-label">${esc(t.name)}</span></button>`).join(''):''}${item&&!cleared?`<div class="equipped-photo"><img src="${esc(item.photo)}" alt="${esc(item.word)}"><span>${esc(item.word)}</span></div>`:''}<div class="scene-bubble" role="status">${esc(prompt)}</div>${cleared?'<div class="clear-seal" aria-label="クリア">CLEAR</div>':''}</section>`;
 }
 function bagMarkup(choose=false){return `<div class="bag-grid">${Array.from({length:5},(_,i)=>{const item=state.bag[i];return item?`<button type="button" class="bag-slot ${isCompanion(item)?'companion':''} ${selection.itemId===item.id&&choose?'selected':''}" data-action="${choose?'item':'inspect'}" data-id="${esc(item.id)}" ${choose?`aria-pressed="${selection.itemId===item.id}"`:''} aria-label="${esc(item.word)}${item.sample?'（サンプル）':''}"><img src="${esc(item.photo)}" alt=""><span>${esc(item.word)}</span>${isCompanion(item)?'<small class="companion-card-badge">仲間・1回</small>':item.sample?'<small>sample</small>':''}</button>`:`<div class="bag-slot empty ${state.phase==='prep'&&i<3?'to-fill':''}" aria-label="空きスロット"><span>${state.phase==='prep'&&i<3?icon('camera'):'·'}</span></div>`;}).join('')}</div>`;}
-function captureControls(){const disabled=state.shots<1?'disabled':'';return `<div class="capture-row">${button('album',icon('photo')+'<span>写真</span>','capture-alt',`${disabled} aria-label="アルバムから写真を選ぶ"`)}${button('camera',icon('camera'),'shutter',`${disabled} aria-label="ものや仲間を撮る"`)}${button('samples',icon('bag')+'<span>道具を借りる</span>','capture-alt',disabled)}</div>`;}
+function captureControls(){const disabled=state.shots<1?'disabled':'';return `<div class="capture-row">${button('album',icon('photo')+'<span>写真</span>','capture-alt',`${disabled} aria-label="アルバムから写真を選ぶ"`)}${button('camera',icon('camera'),'shutter',`${disabled} aria-label="ものを撮る"`)}${button('samples',icon('bag')+'<span>道具を借りる</span>','capture-alt',disabled)}</div>`;}
+const PHOTO_NOTICE='<p>選択した写真は、画像認識およびゲーム内の処理のためGoogle Gemini APIへ送信されます。</p><p>写真とプレイ記録は、この端末のブラウザに保存されます。右上のリセット操作で、本展示の保存データを削除できます。</p><p>氏名や連絡先などの個人情報が写った写真は使用しないでください。</p>';
 const openingBeats=[
     {title:'目覚め',mood:'cold',line:'目を開けると、知らない森の中だった。\n冷たい風に、思わず肩が震える。\n目の前で、小さな焚き火が揺れる。',answer:'火に手をかざす'},
     {title:'小さなぬくもり',mood:'warm',line:'火に手をかざすと、指先が温まる。\n手元のカメラが、淡く光った。\n画面に、不思議な言葉が浮かぶ。',answer:'画面をのぞく'},
-    {title:'写真のちから',mood:'magic',line:'「ものは道具に、人は一度だけ助けてくれる仲間になる。」\n精霊が守る「森のしるし」。\nそれが、森の出口を教えてくれる。',answer:'森の奥を見つめる'},
-    {title:'出発のまえに',mood:'ready',line:'焚き火の先から、小さな声が聞こえる。\n困ったら、写真の道具を使おう。\n道具や仲間の写真を、3枚持っていこう。',answer:'道具を選ぶ'}
+    {title:'写真のちから',mood:'magic',line:'「写したものは、この森で道具になる。」\n精霊が守る「森のしるし」。\nそれが、森の出口を教えてくれる。',answer:'森の奥を見つめる'},
+    {title:'出発のまえに',mood:'ready',line:'焚き火の先から、小さな声が聞こえる。\n困ったら、写真の道具を使おう。\n身近なものの写真を、3枚持っていこう。',answer:'道具を選ぶ'}
 ];
 function campCues(){return '<div class="camp-cues" aria-hidden="true"><span class="camp-sfx sfx-wind">ヒュウ…</span><span class="camp-sfx sfx-fire">パチ…</span><div class="camp-camera-glow">'+icon('camera')+'</div><span class="camp-sfx sfx-magic">キラッ</span></div>';}
 function syncAmbience(){ambience.sync(state.phase==='prep'?'ready':state.phase==='intro'&&Number.isInteger(state.openingStep)?openingBeats[state.openingStep].mood:'');}
@@ -139,7 +140,7 @@ function render(){
     let html='';
     if(state.phase==='intro'){
         const started=Number.isInteger(state.openingStep);
-        html=`<section class="intro game-cover ${started?'with-opening':''}">${worldArt('camp')}${started?openingMarkup():`<div class="cover-title"><p>その写真で、きみの道をひらこう。</p><h1>きみの<br><em>小さな冒険</em></h1></div><div class="cover-start">${button('start',icon('camera')+'はじめる')}<small>5〜8分の小さな冒険</small><details class="privacy"><summary>写真について</summary><p>写真はGoogle Geminiに送って識別し、この端末に保存します。人物やキャラクターの写真は、一度だけ手伝う仲間になります。人物は撮影に同意した写真を使ってね。個人情報は写さないでね。道具を借りても遊べます。</p></details></div>`} </section>`;
+        html=`<section class="intro game-cover ${started?'with-opening':''}">${worldArt('camp')}${started?openingMarkup():`<div class="cover-title"><p>その写真で、きみの道をひらこう。</p><h1>きみの<br><em>小さな冒険</em></h1></div><div class="cover-start">${button('start',icon('camera')+'はじめる')}<small>5〜8分の小さな冒険</small>${button('privacy','写真について','text privacy-link')}</div>`} </section>`;
     }else if(state.phase==='prep'){
         html=`<section class="preparation"><div class="prep-world">${worldArt('camp')}<div class="scene-heading"><span class="chapter-count">出発のまえに</span><h1>写真を3枚、持っていこう。</h1></div></div><div class="pack-dock"><div class="dock-heading"><h2>${icon('bag')} きみのもちもの</h2><span>${state.prepared}<small> / 3</small></span></div>${bagMarkup()}${state.prepared<3?captureControls():button('depart','冒険に出る', 'primary departure-button')}</div></section>`;
     }else if(state.phase==='play'&&journey){
@@ -281,7 +282,7 @@ async function photoSelected(event){
         if(result.recognized!==true||!validPhoto(item))throw Error('unrecognized');
         review(item);rememberActions(stage,item,result.actions);warmActions(stage);
     }catch(error){if(sequence!==token+(recognitionStarted?1:0))return;busy=false;
-        open('写真を届けられなかったよ',`<p>${error.message==='unrecognized'?'ものをはっきり確認できなかったよ。明るい場所で、ものや人物、キャラクターをひとつ、大きく撮ってね。':'通信か写真の読み込みがうまくいかなかったよ。もう一度撮るか、サンプルで続けられます。'}</p><p><strong>撮影回数は減っていません。</strong></p>`,button('camera','撮り直す')+button('samples','サンプルで続ける','secondary')+button('close','戻る','text'));
+        open('写真を届けられなかったよ',`<p>${error.message==='unrecognized'?'ものをはっきり確認できなかったよ。明るい場所で、ひとつのものを大きく撮ってね。':'通信か写真の読み込みがうまくいかなかったよ。もう一度撮るか、サンプルで続けられます。'}</p><p><strong>撮影回数は減っていません。</strong></p>`,button('camera','撮り直す')+button('samples','サンプルで続ける','secondary')+button('close','戻る','text'));
     }finally{releaseCapturePreview(url);}
 }
 function validPhoto(item){return typeof item.word==='string'&&item.word.trim()&&item.word.length<=30&&typeof item.kana==='string'&&item.kana.length<=40&&Array.isArray(item.traits)&&item.traits.length<=6&&item.traits.every(t=>typeof t==='string'&&t.length<=40)&&item.photo.length<500000;}
@@ -292,7 +293,7 @@ async function judge(){
     if(busy||state.phase!=='play'||state.cleared[state.stage])return;
     const scene=activeScene(),target=scene.targets.find(t=>t.id===selection.target),item=state.bag.find(i=>i.id===selection.itemId);
     if(!item||!target||actionChoices.key!==actionKey()||!(actionChoices.verbs.includes(selection.verb)||selection.verb===CUSTOM_VERB&&validCustomIdea(selection.idea)))return;
-    const usedItem={...item,traits:[...item.traits],stage:state.stage},context={word:usedItem.word,target:target.name,traits:usedItem.traits,kind:usedItem.kind,actor:'player',worldChanges:allowedWorldChanges(state,selection)};
+    const usedItem={...item,traits:[...item.traits],stage:state.stage},context={word:usedItem.word,target:target.name,traits:usedItem.traits,kind:usedItem.kind,verb:selection.verb,actor:'player',worldChanges:allowedWorldChanges(state,selection)};
     busy=true;const token=sequence,action={...selection,idea:selection.verb===CUSTOM_VERB?selection.idea.trim():''};warmActions(state.stage+1);loading('アイデアを試しているよ',`${item.word}で、${target.name}に「${action.verb}」を試しています。`,usedItem);
     let result,source='ai';
     const worldSchema={...judgeSchema,properties:{...judgeSchema.properties,worldChange:{type:'STRING',enum:context.worldChanges}}};
@@ -306,7 +307,7 @@ async function judge(){
     if(!applyJudgment(state,action,result,source)){close();return;}
     const committed=state.log.at(-1);result={...result,outcome:committed.outcome,toolUse:committed.toolUse,narrative:committed.narrative,nextHook:committed.nextHook};
     lastUsedItem=usedItem;document.body.classList.remove('is-resolving');notice='';const effect=state.log.at(-1).effect;
-    if(effect!=='keep'||committed.storyTags?.includes('rune')){cancelActions();selection.itemId='';selection.verb='';}update();savePreparedActions();warmActions(state.cleared[state.stage]?state.stage+1:state.stage);
+    if(effect!=='keep'||committed.storyTags?.includes('rune')||committed.worldChange==='gate-ready'){cancelActions();selection.itemId='';selection.verb='';}update();savePreparedActions();warmActions(state.cleared[state.stage]?state.stage+1:state.stage);
     const cleared=state.cleared[state.stage],followUps=storyOptions(state).slice(0,2);
     open(cleared?['門がひらいた','洞窟の先へ進める','森のしるしを手に入れた'][state.stage]:result.outcome==='success'?'ひとつ、進んだ。':result.outcome==='partial'?'手がかりを見つけた':'まだ届かない',`${actionReceipt(usedItem,target.name,action.idea||action.verb,true)}<span class="result-symbol ${result.outcome}">${{success:'成功',partial:'部分成功',failure:'失敗'}[result.outcome]}</span><section class="dm-narration"><p class="tool-use">${esc(result.toolUse)}</p><p class="result-story" data-typewriter>${esc(result.outcome==='failure'?result.narrative:state.log.at(-1).consequence||result.narrative).replace(/\n/g,'<br>')}</p>${result.nextHook&&!followUps.length?`<p class="next-hook" data-typewriter>${esc(result.nextHook)}</p>`:''}</section>${committed.departure?`<p class="companion-departure" data-typewriter>${esc(committed.departure)}</p>`:effect==='consume'?`<p class="item-effect">${icon('bag')}${esc(usedItem.word)}${action.verb==='渡す'?'を渡した':'をここに残した'}</p>`:['transform','damage'].includes(effect)?`<p class="item-effect">${esc(usedItem.word)} → ${esc(result.newName)}</p>`:''}${source==='fallback'?'<small class="fallback-label">おたすけ判定</small>':''}`,button('scene',icon('story'),'icon-button','aria-label="今回の記録を読む"')+(followUps.length?followUps.map((choice,i)=>button('story-choice',esc(choice.label),i?'secondary':'primary',`data-id="${choice.id}"`)).join(''):button('close',cleared?'つづける':'もう一度考える')),'result');
     dialog.dataset.outcome=result.outcome;
@@ -331,6 +332,7 @@ document.addEventListener('click',event=>{
     if(action==='close'){close();return;}
     if(busy||camera.busy)return;
     switch(action){
+        case 'privacy':open('写真について',PHOTO_NOTICE,button('close','閉じる'),'privacy');break;
         case 'start':if(state.phase==='intro'){state.openingStep=0;state.openingLine=0;notice='';update();focusMain();camera.wake();}break;
         case 'opening-advance':case 'opening-next':if(state.phase==='intro'&&Number.isInteger(state.openingStep)){if(typing&&!typing.done){finishTyping();break;}if(state.openingStep<openingBeats.length-1){state.openingStep++;state.openingLine=0;update();focusMain();}else finishOpening();}break;
         case 'opening-back':if(state.phase==='intro'){camera.cancel();if(state.openingStep>0)state.openingStep--;else state.openingStep=null;state.openingLine=0;update();focusMain();}break;

@@ -1,5 +1,5 @@
 // Story consequences come from committed actions, never from generated prose alone.
-import {episodeFacts,episodeGoal} from './exhibition-episodes.js?v=episodes29';
+import {episodeFacts,episodeGoal} from './exhibition-episodes.js?v=glimpse30';
 export const STORY_TAGS=['noise','rune','friend','rescued','bypass','cut','shift'];
 export const STORY_VISUALS=['cut','shift','rune','knock','offer','light','shelter','mend','open','fail'];
 export const DISCOVERIES=['guardian','lantern'];
@@ -15,7 +15,7 @@ export function storyEvent(stage,action,item,result,cleared){
         if(change==='escort-light')tags.push('friend','rescued');
         if(change==='leave-guardian')tags.push('bypass');
         const visual=change==='rune-read'?'rune':change==='gate-ready'&&action.target==='vines'?(cutting?'cut':'shift'):change.startsWith('enter-')?'open':change==='guardian-calm'?'offer':change==='lantern-sheltered'?'shelter':change==='path-found'?'light':change==='wind-blocked'?'mend':change==='exit-mark-found'?'rune':ok?'mend':'fail';
-        return {storyTags:tags,visual,consequence:change==='rune-read'?'下の印は「取っ手を左へ」。門の奥から「風を入れないで」と声がする。':''};
+        return {storyTags:tags,visual,consequence:change==='rune-read'?'下の印は「取っ手を左へ」。門のすき間に、灯をかばうスライムが見える。':''};
     }
     let visual=ok?'mend':'fail',consequence='';
     if(stage===0){
@@ -68,8 +68,8 @@ export function storyScene(state,base,stage=state.stage){
     }
     const objective=episodeGoal(state,stage);scene.goalLabel=objective.label;scene.goal=objective.label;scene.nextGoal=objective.next;
     if(stage===0&&facts.gateReady){
-        scene.arrival=objective.next;scene.obstacle='取っ手に手が届く。門の奥から「風を入れないで」。開け方を選ぼう。';scene.hint=objective.next;
-        scene.targets.find(t=>t.id==='gate').detail='取っ手が使えるようになった。小さな声が「風を入れないで」と頼んでいる。';
+        scene.arrival=objective.next;scene.obstacle='取っ手に手が届く。門のすき間でスライムが灯をかばっている。風を入れずに進めるだろうか。';scene.hint=objective.next;
+        scene.targets.find(t=>t.id==='gate').detail='門のすき間にスライムと小さな灯。勢いよく開けると、灯に風が当たりそうだ。';
         if(facts.cut)scene.targets.find(t=>t.id==='vines').detail='切ったつるは地面に落ちている。門の取っ手は、もう使える。';
     }
     if(stage===1){
@@ -90,8 +90,8 @@ export function storyOptions(state){
     if(state.phase!=='play'||state.cleared[state.stage])return [];
     const f=storyFacts(state),options=[];
     if(state.stage===0&&f.gateReady){
-        options.push({id:f.rune?'ruin-mechanism':'turn-handle',label:'風を入れずに、そっと開ける',detail:'声の主を驚かせないように進む。',word:f.rune?'石碑で覚えた印':'空いた取っ手',verb:'門をそっと開ける',worldChange:'enter-quiet',visual:'open',toolUse:f.rune?'きみは石碑の印の通りに取っ手を回し、門を細く開けた。':'きみは空いた取っ手を回し、体で風をよけながら門を開けた。',narrative:'すう……。風をさえぎって門を抜ける。奥で、スライムが小さな灯を守っていた。'});
-        options.push({id:'force-gate',label:'一気に開ける（音と風）',detail:'急げるけれど、大きな音と風が出そうだ。',word:'空いた取っ手',verb:'門を一気に開ける',worldChange:'enter-force',visual:'knock',toolUse:'きみは取っ手をつかみ、石の門を一気に押し開けた。',narrative:'ゴン！ 冷たい風が吹き込み、奥から「灯が！」と声。スライムが入口で身を固くした。'});
+        options.push({id:f.rune?'ruin-mechanism':'turn-handle',label:'灯に風を当てず、そっと開ける',detail:'声の主を驚かせないように進む。',word:f.rune?'石碑で覚えた印':'空いた取っ手',verb:'門をそっと開ける',worldChange:'enter-quiet',visual:'open',toolUse:f.rune?'きみは石碑の印の通りに取っ手を回し、門を細く開けた。':'きみは空いた取っ手を回し、体で風をよけながら門を開けた。',narrative:'すう……。風をさえぎって門を抜ける。スライムがほっとして、小さな灯を抱え直した。'});
+        options.push({id:'force-gate',label:'一気に開ける（音と風）',detail:'急げるけれど、大きな音と風が出そうだ。',word:'空いた取っ手',verb:'門を一気に開ける',worldChange:'enter-force',visual:'knock',toolUse:'きみは取っ手をつかみ、石の門を一気に押し開けた。',narrative:'ゴン！ 風が吹き込み、スライムが「灯が！」と叫んだ。入口に立ちはだかり、こちらを警戒している。'});
         return options;
     }
     if(state.stage===1){
