@@ -43,7 +43,7 @@ function typeNarration(scope,key){
     typingTimer=setTimeout(()=>{if(typing===current)finishTyping();},Math.max(0,delay-elapsed+70));
 }
 function refreshTyping(){
-    if(state.phase==='intro'&&Number.isInteger(state.openingStep))typeNarration($('.camp-intro'),'opening:'+state.openingStep+':'+(state.openingLine??0));
+    if(state.phase==='intro'&&Number.isInteger(state.openingStep))typeNarration($('.camp-intro'),'opening:'+state.openingStep);
     else if(state.phase==='play'&&journey)typeNarration($('.journey-story'),'journey:'+state.stage+':'+state.log.length);
     else stopTyping();
 }
@@ -88,8 +88,8 @@ const openingBeats=[
     {title:'出発のまえに',mood:'ready',line:'焚き火の先に、小道が続いている。\n困ったら、写真の道具を使おう。\n身近なものを3つ、持っていこう。',answer:'道具を選ぶ'}
 ];
 function openingMarkup(){
-    const beat=openingBeats[state.openingStep],lines=beat.line.split('\n'),line=state.openingLine??0,answer=line===lines.length-1?beat.answer:'つづきを読む';
-    return `<h1 class="sr-only">冒険のはじまり</h1>${button('opening-skip','準備へ','opening-skip')}<div class="camp-atmosphere mood-${beat.mood}" aria-hidden="true"><div class="camp-wind"><i></i><i></i><i></i></div><div class="camp-firelight"></div><div class="camp-embers"><i></i><i></i><i></i><i></i><i></i></div>${state.openingStep===0&&(state.openingLine??0)===0?'<div class="wake-lids"></div>':''}</div><section class="camp-intro" data-action="opening-advance" aria-label="語り手の話"><div class="camp-story-heading"><span class="narrator-label">語り手</span><small>${esc(beat.title)}</small></div><p class="opening-line" data-typewriter aria-live="polite" aria-atomic="true">${esc(lines[line])}</p><div class="camp-intro-controls">${button('opening-back',icon('back'),'icon-button','aria-label="前の話に戻る"')}<span class="story-progress" aria-label="${state.openingStep+1} / 4">${openingBeats.map((_,i)=>`<i class="${i===state.openingStep?'current':''}"></i>`).join('')}</span>${button('opening-next',esc(answer),'primary',`data-typing-next data-next-label="${esc(answer)}"`)}</div><span class="type-hint" aria-hidden="true">タップですぐ表示</span></section>`;
+    const beat=openingBeats[state.openingStep],answer=beat.answer;
+    return `<h1 class="sr-only">冒険のはじまり</h1>${button('opening-skip','準備へ','opening-skip')}<div class="camp-atmosphere mood-${beat.mood}" aria-hidden="true"><div class="camp-wind"><i></i><i></i><i></i></div><div class="camp-firelight"></div><div class="camp-embers"><i></i><i></i><i></i><i></i><i></i></div>${state.openingStep===0?'<div class="wake-lids"></div>':''}</div><section class="camp-intro" data-action="opening-advance" aria-label="語り手の話"><div class="camp-story-heading"><span class="narrator-label">語り手</span><small>${esc(beat.title)}</small></div><p class="opening-line" data-typewriter aria-live="polite" aria-atomic="true">${esc(beat.line).replace(/\n/g,'<br>')}</p><div class="camp-intro-controls">${button('opening-back',icon('back'),'icon-button','aria-label="前の話に戻る"')}<span class="story-progress" aria-label="${state.openingStep+1} / 4">${openingBeats.map((_,i)=>`<i class="${i===state.openingStep?'current':''}"></i>`).join('')}</span>${button('opening-next',esc(answer),'primary',`data-typing-next data-next-label="${esc(answer)}"`)}</div><span class="type-hint" aria-hidden="true">タップですぐ表示</span></section>`;
 }
 function render(){
     const scene=SCENES[state.stage];
@@ -275,8 +275,8 @@ document.addEventListener('click',event=>{
     if(busy)return;
     switch(action){
         case 'start':if(state.phase==='intro'){state.openingStep=0;state.openingLine=0;notice='';update();focusMain();}break;
-        case 'opening-advance':case 'opening-next':if(state.phase==='intro'&&Number.isInteger(state.openingStep)){if(typing&&!typing.done){finishTyping();break;}const line=state.openingLine??0;if(line<openingBeats[state.openingStep].line.split('\n').length-1){state.openingLine=line+1;update();focusMain();}else if(state.openingStep<openingBeats.length-1){state.openingStep++;state.openingLine=0;update();focusMain();}else finishOpening();}break;
-        case 'opening-back':if(state.phase==='intro'){if(state.openingLine>0)state.openingLine--;else if(state.openingStep>0){state.openingStep--;state.openingLine=openingBeats[state.openingStep].line.split('\n').length-1;}else{state.openingStep=null;state.openingLine=0;}update();focusMain();}break;
+        case 'opening-advance':case 'opening-next':if(state.phase==='intro'&&Number.isInteger(state.openingStep)){if(typing&&!typing.done){finishTyping();break;}if(state.openingStep<openingBeats.length-1){state.openingStep++;state.openingLine=0;update();focusMain();}else finishOpening();}break;
+        case 'opening-back':if(state.phase==='intro'){if(state.openingStep>0)state.openingStep--;else state.openingStep=null;state.openingLine=0;update();focusMain();}break;
         case 'opening-skip':if(state.phase==='intro'&&Number.isInteger(state.openingStep))finishOpening();break;
         case 'camera':case 'album':if(canCapture()){if(dialog.open)close();if(journey){journey=null;render();}$(action==='album'?'#album-file':'#camera-file').click();}break;
         case 'samples':if(canCapture()&&journey){journey=null;render();}samples();break;

@@ -68,3 +68,7 @@ dialog[data-kind=result]{margin:auto auto max(12px,env(safe-area-inset-bottom));
 
 /* Exploration takes only the room its current choice needs. */
 .view-play .control-dock{min-height:0}.control-dock.exploring .scene-problem{padding:5px 0 7px}.photo-nudge{display:flex;align-items:center;gap:12px;margin-top:12px;padding-top:10px;border-top:1px dashed #b9b895}.photo-nudge p{flex:1;font-size:.76rem;line-height:1.6;color:#657556;text-wrap:pretty}.photo-nudge-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;flex-shrink:0;padding:7px 12px;border:1px solid #8e9875;border-radius:5px;background:#f7edcf;color:#435d43;font-size:.8rem}.photo-nudge-button svg{width:19px;height:19px}
+
+/* Four story beats, with enough room to read each thought in one go. */
+.camp-intro{padding:15px 16px 13px}.camp-intro .opening-line{font-size:clamp(.9rem,3.9vw,1rem);line-height:1.8}.camp-story-heading{margin-bottom:9px}.camp-intro-controls{margin-top:12px}
+@media(max-height:650px) and (max-width:779px){.camp-intro{padding:12px 13px 11px}.camp-intro .opening-line{font-size:.85rem;line-height:1.7}.camp-intro-controls{margin-top:9px}}
