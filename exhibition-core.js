@@ -1,13 +1,13 @@
 // Exhibition rules are independent of the experiment and research stores.
 import {candidateVerbs,CUSTOM_VERB,validCustomIdea} from './exhibition-actions.js?v=story25';
-import {storyEvent,storyOptions,storyEnding,STORY_TAGS,STORY_VISUALS,DISCOVERIES} from './exhibition-story.js?v=story25';
+import {storyEvent,storyOptions,storyEnding,STORY_TAGS,STORY_VISUALS,DISCOVERIES} from './exhibition-story.js?v=tablet26';
 export const SAVE_KEY = 'semantic-map-adventure-exhibition-v01';
 export const SCENES = [
-    {id:'ruins',title:'古びた遺跡',arrival:'門の奥から、小さな声。「だれか……」石碑には「大きな音に注意」の文字。',lead:'つるにおおわれた門の奥から、小さな声が聞こえる。風の音に混じって、「だれか」と。',
-        obstacle:'門は押しても動かない。取っ手にはつるがからみ、横の石碑も半分ほど隠れている。',
-        clue:'石碑には「大きな音に注意」。その下の印は、ほこりで隠れている。静かに開ける？ 音を出して応えを待つ？',
+    {id:'ruins',title:'古びた遺跡',arrival:'門の奥から「だれか……」。石碑の上には「大きな音に注意」。',lead:'つるにおおわれた門の奥から、小さな声が聞こえる。風の音に混じって、「だれか」と。',
+        obstacle:'門は押しても動かない。つるの下に取っ手と留め具があり、横の石碑の下半分はほこりで隠れている。',
+        clue:'上の警告は読めるが、下の仕掛けの印だけはほこりで読めない。下の印を調べれば、つるを切らずに門を開ける方法がわかりそうだ。',
         question:'写真の道具を、どう使おう？',next:'きみが開いた門の向こうに、洞窟へ続く小道が見える。',
-        goal:'遺跡に入る道を見つけよう。',hint:'石碑の文字を見つけたり、門の仕掛けを動かしたりしてみよう。',partial:'門のすき間が光り、石碑の文字が見えてきた。',done:'石の門がゆっくり開く。奥へ続く道が現れた！',targets:[{id:'gate',name:'石の門',detail:'押しても動かない。取っ手には、つるがからんでいる。'},{id:'tablet',name:'石碑',detail:'葉のすき間に、浅い文字の溝が見える。'},{id:'vines',name:'つる',detail:'つるが、門の取っ手と石碑にからみついている。'}]},
+        goal:'遺跡に入る道を見つけよう。',hint:'石碑の下の印を調べると、つるを切らずに門を開ける方法がわかりそうだ。',partial:'門や石碑に、先へ進む手がかりが見えてきた。',done:'石の門がゆっくり開く。奥へ続く道が現れた！',targets:[{id:'gate',name:'石の門',detail:'押しても動かない。つるの下に、取っ手と小さな留め具がある。'},{id:'tablet',name:'石碑',detail:'上は「大きな音に注意」。下の仕掛けの印だけ、ほこりで読めない。'},{id:'vines',name:'つる',detail:'つるが、門の取っ手と石碑にからみついている。'}]},
     {id:'cave',title:'灯を守る洞窟',arrival:'スライムが、小さな灯をかばっている。',lead:'洞窟の入口で、スライムが割れたランタンをかばっている。中の小さな精霊は、風に震えていた。',
         obstacle:'スライムは敵ではなさそうだ。でも、灯が消えそうで、ここを離れられない。横道は暗く、足元が見えない。',
         clue:'ランタンの割れ目から風が入っている。風を防いで助けるか、暗い横道を照らして抜けるか。食べものを分けて、安心させることもできそうだ。',
@@ -85,6 +85,7 @@ export function applyJudgment(s,{target,verb,itemId,idea},r,source) {
     s.cleared[s.stage]=s.progress[s.stage]>=2;
     const actionText=verb===CUSTOM_VERB?idea.trim():verb,sentence=`きみは${item.word}で、${object.name}に「${actionText}」を試した。`;
     s.log.push({stage:s.stage,word:item.word,target:object.name,verb:actionText,sentence,toolUse:typeof r.toolUse==='string'?r.toolUse.slice(0,120):'',outcome:r.outcome,narrative:r.narrative,source,effect:r.outcome==='failure'?'keep':r.itemEffect,...storyEvent(s.stage,{target,verb,idea},item,r,s.cleared[s.stage])});
+    if(s.log.at(-1).storyTags.includes('rune'))s.log.at(-1).narrative=s.log.at(-1).consequence;
     if(r.outcome!=='failure'){
         if(r.itemEffect==='consume')s.bag=s.bag.filter(i=>i.id!==itemId);
         if(['transform','damage'].includes(r.itemEffect)){item.word=r.newName;item.kana='';item.traits=r.itemEffect==='damage'?['壊れている']:['変化した'];}

@@ -96,7 +96,7 @@ try{
     await page.screenshot({path:out+'/02-photo-transfer.png',fullPage:true});await click('store');assert.equal((await save()).shots,2);
     await addSample(4);await addSample(5);assert.equal((await save()).prepared,3);assert.equal((await save()).shots,0);
     await page.reload();await page.locator('[data-action="depart"]').waitFor();assert.equal((await save()).bag.length,3);
-    await click('depart');assert.equal((await save()).shots,1);await choose('tablet','調べる');apiMode='failure';await click('judge');await page.locator('#overlay[open][data-outcome="failure"]').waitFor();assert.equal((await save()).cleared[0],false);assert.equal((await save()).bag.length,3);await click('close');
+    await click('depart');assert.equal((await save()).shots,1);await choose('gate','調べる');apiMode='failure';await click('judge');await page.locator('#overlay[open][data-outcome="failure"]').waitFor();assert.equal((await save()).cleared[0],false);assert.equal((await save()).bag.length,3);await click('close');
     apiMode='partial';await click('judge');await page.locator('#overlay[open][data-outcome="partial"]').waitFor();assert.equal((await save()).progress[0],1);await click('close');assert.ok(await page.locator('[data-action="assist"]').isVisible());
     await page.screenshot({path:out+'/03-ruins-partial.png',fullPage:true});
     await click('judge');await page.locator('#overlay[open][data-outcome="partial"]').waitFor();await click('close');assert.ok((await save()).cleared[0]);await click('next');assert.equal((await save()).shots,2);
@@ -114,7 +114,7 @@ try{
     // Cancellation cannot store a late result, and an actual timer expiry uses fallback.
     apiMode='slow';const before=await save();await click('judge');await page.locator('.transfer').waitFor();await click('close');await page.waitForTimeout(100);assert.deepEqual((await save()).log,before.log);
     await page.clock.install();await click('judge');await page.locator('.transfer').waitFor();await page.clock.fastForward(20500);await page.locator('#overlay[open][data-outcome="partial"]').waitFor();assert.equal((await save()).log.at(-1).source,'fallback');await click('close');await page.clock.resume();
-    apiMode='failure';await click('judge');await page.locator('#overlay[open][data-outcome="failure"]').waitFor();await click('close');await click('assist');assert.ok((await save()).cleared[0]);
+    const helpState=play(),helpAction={target:'gate',verb:'調べる',itemId:helpState.bag[0].id};applyJudgment(helpState,helpAction,judgment('failure'),'ai');applyJudgment(helpState,helpAction,judgment('failure'),'ai');await seed(helpState);await click('assist');assert.ok((await save()).cleared[0]);
     // Reset while a request is pending, then reload: no stale response or old photos.
     await click('next');await choose('monster','渡す');apiMode='slow';await click('judge');await page.locator('.transfer').waitFor();await page.locator('#overlay [data-action="close"]').first().click();await click('reset');await click('confirm-reset');assert.equal(await save(),null);
     assert.equal(await page.evaluate(()=>localStorage.getItem('kotoba-hunter-progress-v1')),'experiment-sentinel');assert.equal(await page.evaluate(()=>localStorage.getItem('research-sentinel')),'keep');assert.equal(await page.evaluate(()=>localStorage.getItem('kotoba-hunter-sound-v1')),'off');

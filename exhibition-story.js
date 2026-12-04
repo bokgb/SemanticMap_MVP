@@ -9,7 +9,7 @@ export function storyEvent(stage,action,item,result,cleared){
     let visual=ok?'mend':'fail',consequence='';
     if(stage===0){
         if(striking&&['gate','tablet'].includes(action.target)){tags.push('noise');visual=ok?'knock':'fail';consequence='ゴン……。洞窟の方から、何かが動く音が返った。';}
-        if(ok&&action.target==='tablet'&&/調べる|なぞる|こする|書く|照らす/.test(verb)){tags.push('rune');visual='rune';consequence='「灯を守るものに、帰り道を」。印の形を覚えた。';}
+        if(ok&&action.target==='tablet'&&/調べる|なぞる|こする|書く|照らす/.test(verb)){tags.push('rune');visual='rune';consequence=cleared?'下の印は「取っ手を左へ」。仕掛けが動き、門が静かに開いた。':'下の印は「取っ手を左へ」。つるを切らずに、門を開けられそうだ。';}
         if(ok&&action.target==='vines'){if(cutting){tags.push('cut');visual='cut';consequence='サクッ。つるが落ち、門の奥の小さな声が聞こえた。';}else{tags.push('shift');visual='shift';}}
     }
     if(stage===1&&ok){
@@ -35,6 +35,14 @@ export function storyFacts(state){
 }
 export function storyScene(state,base,stage=state.stage){
     if(!base)return base;const facts=storyFacts(state),scene={...base,targets:base.targets.map(t=>({...t}))};
+    if(stage===0&&facts.rune){
+        scene.arrival='石碑の下の印は「取っ手を左へ」。覚えた手順で、門を静かに開けられる。';
+        scene.obstacle='押すと動かない門も、取っ手を左へ回せば留め具が外れる。つるを切らなくても通れそうだ。';
+        scene.clue='上の警告は「大きな音に注意」。下の印は「取っ手を左へ」。門にも同じ印がある。';
+        scene.hint='石碑で読んだ通り、取っ手を左へ回してみよう。';
+        scene.targets.find(t=>t.id==='tablet').detail='下の印は「取っ手を左へ」。もう読めた。門を開ける手順と、この印を覚えた。';
+        scene.targets.find(t=>t.id==='gate').detail='石碑と同じ印がある。取っ手を左へ回せば、留め具を外せる。';
+    }
     if(stage===1){
         scene.arrival=facts.noisy?'ゴン！ 岩の音に、スライムが身を固くした。背中に小さな灯が見える。':'「しーっ」。スライムが、背中の小さな灯をかばっている。';
         scene.lead=facts.noisy?'遺跡で鳴った音が、洞窟まで響いていた。スライムが身を固くして入口を守っている。':'足音をひそめて洞窟へ入る。スライムはきみに気づかず、小さな灯を見つめている。';
@@ -53,7 +61,7 @@ export function storyOptions(state){
     const f=storyFacts(state),options=[];
     if(state.stage===0&&state.progress[0]>0){
         if(f.cut)options.push({id:'turn-handle',label:'空いた取っ手を回す',detail:'切ったつるの下に、取っ手が現れた。',word:'空いた取っ手',verb:'取っ手を回す',visual:'open',toolUse:'きみはつるのなくなった取っ手をつかみ、ゆっくりと回した。',narrative:'ギイ……。石の門が開く。さっきの声は、洞窟の方から聞こえてくる。'});
-        else if(f.rune)options.push({id:'ruin-mechanism',label:'読んだ印の通りに、仕掛けを動かす',detail:'石碑と門には、同じ印がある。',word:'石碑で覚えた印',verb:'門の印を合わせる',visual:'open',toolUse:'きみは読めた石碑の印と、門の取っ手の向きをそろえた。',narrative:'カチリ。つるの下の留め具が外れ、門がゆっくり開いた。'});
+        else if(f.rune)options.push({id:'ruin-mechanism',label:'印の通り、取っ手を左に回す',detail:'つるを切らず、静かに開けられる。',word:'石碑で覚えた印',verb:'門の印を合わせる',visual:'open',toolUse:'きみは石碑で読んだ印の通りに、門の取っ手を左へ回した。',narrative:'カチリ。つるの下の留め具が外れ、門がゆっくり開いた。'});
         return options;
     }
     if(state.stage===1&&f.friend)return [{id:'ask-guardian',label:'スライムに、道をあけてもらう',detail:'警戒が解けた。話を聞いてくれそうだ。',word:'スライムの協力',verb:'道をたずねる',visual:'offer',toolUse:'きみは安心したスライムに、森の奥へ進みたいと伝えた。',narrative:'「ありがとう。こっちだよ」スライムが体をずらし、先へ続く道を教えた。'}];
