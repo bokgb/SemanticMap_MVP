@@ -85,8 +85,10 @@ dialog[data-kind=result]{margin:auto auto max(12px,env(safe-area-inset-bottom));
 .dm-narration .tool-use{overflow-wrap:anywhere}
 
 /* One short dolly between locations; dialogue and controls stay still. */
-.camera-transition{position:fixed;inset:0;z-index:30;overflow:hidden;pointer-events:none;isolation:isolate}.camera-transition .camera-plane{position:absolute;flex:none;min-height:0;max-width:none;max-height:none;margin:0;padding:0;border:0;box-shadow:none;overflow:visible;background:none;will-change:transform,opacity}.camera-transition .world-svg{position:absolute;inset:0;width:100%;height:100%}.camera-transition *{animation:none!important;transition:none!important}.camera-veil{position:absolute;inset:0;will-change:opacity}.is-travelling .topbar{z-index:35}.game-cover>.world-svg{transform-origin:50% 42%}
+.camera-transition{position:fixed;inset:0;z-index:30;overflow:hidden;pointer-events:none;isolation:isolate}.camera-plane{position:absolute;flex:none;min-height:0;max-width:none;max-height:none;margin:0;padding:0;border:0;box-shadow:none;overflow:visible;background:none;will-change:transform,opacity}.camera-veil{position:absolute;inset:0;will-change:opacity}.is-travelling .topbar{z-index:35}
 
 .view-play .control-dock,.view-prep .pack-dock{transition:opacity .14s}.is-travelling #adventure :is(.control-dock,.pack-dock,.scene-heading,.film-count,.scene-bubble,.clear-seal,.hotspot,.equipped-photo){opacity:0!important;transition:opacity .1s}#adventure[data-camera="settling"] .hotspot{opacity:0!important}
 
 body.is-travelling,.is-travelling :is(#adventure,.play-layout,.preparation){background:#203b34}.is-travelling #adventure .ending{opacity:0!important}
+
+.camera-plane canvas,.camera-focus canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.camera-focus{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden;transform-origin:50% 45%;will-change:transform,opacity,filter}.camera-reframe{position:fixed;inset:0;z-index:10;overflow:hidden;pointer-events:none}

@@ -1,7 +1,7 @@
-import {createSceneCamera} from './exhibition-camera.js?v=walk23';
+import {createSceneCamera} from './exhibition-camera.js?v=walk24';
 import {createCampAmbience} from './exhibition-ambience.js?v=camp21';
 import {SAVE_KEY,SCENES,SAMPLES,LEGACY_SAMPLES,freshState,restoreState,addItem,enterStage,validateJudgment,applyJudgment,assist,fallbackJudgment,fallbackReply} from './exhibition-core.js?v=freedom22';
-import {worldArt} from './exhibition-world.js?v=walk23';
+import {worldArt} from './exhibition-world.js?v=walk24';
 import {ACTION_CACHE_KEY,ACTION_GUIDANCE,ACTION_VERBS,CUSTOM_VERB,validCustomIdea,availableActions,actionCacheKey,sceneActionSchema,candidateVerbs,validateActions} from './exhibition-actions.js?v=freedom22';
 
 const $=s=>document.querySelector(s),root=$('#adventure'),dialog=$('#overlay');
@@ -113,7 +113,7 @@ function render(){
     const panel=$('.camp-intro');
     const cover=$('.game-cover');
     if(state.phase==='intro'&&Number.isInteger(state.openingStep)&&cover&&!panel){
-        cover.querySelector('.cover-title')?.remove();cover.querySelector('.cover-start')?.remove();$('.inline-notice')?.remove();cover.classList.add('with-opening');cover.insertAdjacentHTML('beforeend',openingMarkup());audio.updateButton();refreshTyping();syncAmbience();return;
+        cover.querySelector('.cover-title')?.remove();cover.querySelector('.cover-start')?.remove();$('.inline-notice')?.remove();cover.classList.add('with-opening');cover.insertAdjacentHTML('beforeend',openingMarkup());audio.updateButton();refreshTyping();syncAmbience();camera.prepare();return;
     }
     if(state.phase==='intro'&&Number.isInteger(state.openingStep)&&panel){
         if(panel.dataset.beat!==String(state.openingStep)){
@@ -125,7 +125,7 @@ function render(){
             [...progress.children].forEach((dot,i)=>dot.classList.toggle('current',i===state.openingStep));
             const next=panel.querySelector('[data-typing-next]');next.dataset.nextLabel=beat.answer;next.textContent=beat.answer;
         }
-        audio.updateButton();refreshTyping();syncAmbience();return;
+        audio.updateButton();refreshTyping();syncAmbience();camera.prepare();return;
     }
     let html='';
     if(state.phase==='intro'){
@@ -151,7 +151,7 @@ function render(){
     }else if(state.phase==='reply'){
         html=`<section class="ending"><h1>${state.replyAuthor==='spirit'?'精霊からの手紙':'前の冒険の手紙'}</h1><article class="letter-paper received">${esc(state.reply).replace(/\n/g,'<br>')}</article>${state.replySource==='ai'?'':'<p class="fallback-label">冒険の記録から用意した返事です。</p>'}${button('records','冒険の記録','text')}${button('reset','もう一度あそぶ')}</section>`;
     }
-    root.innerHTML=html+(notice?`<p class="inline-notice" role="status">${esc(notice)}</p>`:'');audio.updateButton();refreshTyping();syncAmbience();
+    root.innerHTML=html+(notice?`<p class="inline-notice" role="status">${esc(notice)}</p>`:'');audio.updateButton();refreshTyping();syncAmbience();camera.prepare();
 }
 function logMarkup(stage){const logs=state.log.filter(l=>l.stage===stage);return logs.map(l=>`<article class="log-entry"><span class="outcome ${l.outcome}">${{success:'成功',partial:'部分成功',failure:'うまくいかなかった',assist:'別の道を発見'}[l.outcome]}</span><p>${esc(l.toolUse||l.sentence)}</p><small>${esc(l.narrative)}</small>${l.source==='fallback'?'<small class="fallback-label">通信の代わりに、予備のルールで判定</small>':''}</article>`).join('');}
 function memoryLine(){const words=[...new Set(state.log.filter(l=>l.outcome!=='assist').map(l=>l.word))].slice(0,5);return words.length?`${words.join('、')}。身近なものが、冒険の道具になったね。`:'きみは、3つの場所を冒険した。';}

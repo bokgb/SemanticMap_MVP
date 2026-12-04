@@ -7,7 +7,6 @@ const defs=`<defs>
   <linearGradient id="portal" x2="0" y2="1"><stop stop-color="#f8ecc2"/><stop offset="1" stop-color="#c3d6a1"/></linearGradient>
   <linearGradient id="slime" x2=".8" y2="1"><stop stop-color="#a6dad2"/><stop offset="1" stop-color="#458f96"/></linearGradient>
   <pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse"><path d="m0 9 9-9" stroke="#1c3c39" stroke-width="1" opacity=".1"/></pattern>
-  <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".64" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
   <symbol id="pine" viewBox="0 0 160 360"><path d="M74 350 72 85h16l-2 265" fill="#1d3934"/><path d="m80 0-52 99h25L9 180h35L0 268h160l-44-88h35l-44-81h25Z" fill="currentColor"/><path d="m79 38-16 205M38 171l40 14m1-57 35-8M24 244l55 10" fill="none" stroke="#b4c598" stroke-width="3" opacity=".1"/></symbol>
   <symbol id="fern" viewBox="0 0 110 100"><path d="M54 100Q49 35 8 14m47 82Q76 44 102 40M53 79Q39 43 14 42M56 64Q72 20 91 9" fill="none" stroke="currentColor" stroke-width="5"/><path d="m12 14 20 0-8 15m-8 12 22 0-10 15m63-46-1 22-15-7m26 15-11 19-11-13" fill="currentColor"/></symbol>
   <symbol id="rock" viewBox="0 0 160 90"><path d="m0 72 22-48 56-24 64 21 18 58-100 11Z" fill="currentColor"/><path d="m22 24 49 10 7-34m-7 34 71-13M71 34 60 90" fill="none" stroke="#d1d9b3" opacity=".2" stroke-width="3"/></symbol>
@@ -52,5 +51,5 @@ const camp=`${back()}<path class="camp-tent" d="m220 671 223-316 221 317Z" fill=
 export function worldArt(kind='camp'){
     const isCamp=kind==='camp',height=isCamp?1290:1000;
     const ground=isCamp?'<path d="M0 999h900v291H0Z" fill="#415f47"/><path d="m259 999-84 291h628l-95-291Z" fill="#a49b70"/>':'';
-    return `<svg class="world-svg${isCamp?' camp-art':''}" viewBox="0 ${isCamp?290:0} 900 1000" preserveAspectRatio="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">${defs}${ground}${({ruins,cave,altar,camp})[kind]||camp}<path d="M0 0h900v${height}H0z" fill="url(#hatch)" opacity=".35"/><path d="M0 0h900v${height}H0z" filter="url(#grain)" opacity=".045"/></svg><span class="world-moon" aria-hidden="true"></span>`;
+    return `<svg class="world-svg${isCamp?' camp-art':''}" viewBox="0 ${isCamp?290:0} 900 1000" preserveAspectRatio="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">${defs}${ground}${({ruins,cave,altar,camp})[kind]||camp}<path d="M0 0h900v${height}H0z" fill="url(#hatch)" opacity=".35"/></svg><span class="world-moon" aria-hidden="true"></span>`;
 }
