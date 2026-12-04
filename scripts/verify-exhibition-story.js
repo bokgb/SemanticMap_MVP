@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {chromium,webkit} from '@playwright/test';
 import {SAVE_KEY,SCENES,SAMPLES,LEGACY_SAMPLES,freshState} from '../exhibition-core.js';
+import {storyScene} from '../exhibition-story.js';
 const base=process.env.TEST_ORIGIN||'http://127.0.0.1:8000',output=process.env.TEST_OUTPUT||'work/exhibition-story';await fs.mkdir(output,{recursive:true});
 const engine=process.env.TEST_BROWSER==='webkit'?webkit:chromium;
 const report={browser:engine.name(),playerOpening:[],scenes:[],results:[],errors:[],realAI:false},browser=await engine.launch(process.env.TEST_WEBKIT_EXECUTABLE?{executablePath:process.env.TEST_WEBKIT_EXECUTABLE}:{});
@@ -79,12 +80,12 @@ try{
             }else assert.equal(await page.locator('.journey-story').count(),0,'The first departure opens the ruins directly');
             assert.equal(await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY),entered,'Continuing must not award or spend another shot');assert.equal(await page.locator('.journey-story').count(),0);
             if(width<780)assert.ok(await page.locator('.control-dock').evaluate(e=>e.getBoundingClientRect().height<190),'Idle exploration has no tall blank panel');
-            assert.equal(await page.locator('.scene-problem').innerText(),SCENES[stage].arrival);assert.ok(SCENES[stage].arrival.length<=40);
+            const scene=storyScene(JSON.parse(entered),SCENES[stage],stage);assert.equal(await page.locator('.scene-problem').innerText(),scene.arrival);assert.ok(scene.arrival.length<=55);
             const saved=await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY);
             await page.locator('[data-action="photo-help"]').click();assert.ok((await page.locator('#overlay-body').innerText()).includes('残り1回'));assert.ok(await page.locator('#overlay [data-action="camera"]').isEnabled());await close();
             await page.screenshot({path:`${output}/explore-${stage+1}-${width}.png`});
             await page.waitForTimeout(300);const before=requests;
-            for(const target of SCENES[stage].targets){
+            for(const target of scene.targets){
                 assert.equal(await page.locator('.target-discovery').count(),0);
                 await page.locator(`[data-action="target"][data-id="${target.id}"]`).click();
                 assert.equal(await page.locator('.target-discovery').innerText(),target.detail);assert.ok(target.detail.length<=45);
@@ -95,8 +96,8 @@ try{
             }
             assert.equal(requests,before,'Examining objects must not call AI');
             await page.locator('#adventure [data-action="scene"]').click();
-            for(const text of [SCENES[stage].lead,SCENES[stage].obstacle,SCENES[stage].clue])assert.ok((await page.locator('.scene-narration').innerText()).includes(text));
-            await page.locator('#overlay-body').evaluate(e=>e.scrollTop=e.scrollHeight);await controls();await close();assert.equal(requests,before,'Rereading must not call AI');assert.equal(await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY),saved);
+            for(const text of [scene.lead,scene.obstacle,scene.clue])assert.ok((await page.locator('.scene-narration').innerText()).includes(text));
+            await page.locator('#overlay-body').evaluate(e=>e.scrollTop=e.scrollHeight);await controls();await close();assert.equal(requests,before,'Rereading must not call AI');const reread=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),SAVE_KEY);assert.deepEqual({...reread,discoveries:[]},{...JSON.parse(saved),discoveries:[]});if(stage===1)assert.deepEqual([...reread.discoveries].sort(),['guardian','lantern']);
             if(stage===0&&width===390){
                 await page.locator('[data-action="photo-help"]').click();await page.locator('#overlay [data-action="samples"]').click();await page.locator('[data-action="sample"][data-index="3"]').click();await page.locator('[data-action="store"]').click();
                 const collected=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),SAVE_KEY);assert.equal(collected.shots,0);assert.equal(collected.bag.length,4);assert.equal(collected.bag.at(-1).word,SAMPLES[3].word);
@@ -115,7 +116,7 @@ try{
             outcome=result;verbose=longResponse;await seed({...freshState(),phase:'play',stage:0,prepared:3,shots:1,bag:[{id:'weight',word:'ダンベル',kana:'だんべる',traits:['重い','硬い','握れる'],photo}]});
             await page.locator('[data-action="target"][data-id="vines"]').click();await page.locator('[data-action="item"]').click();await page.locator(`[data-verb="${longResponse?'重りにする':'動かす'}"]`).click();await page.locator('[data-action="judge"]').click();await page.locator(`#overlay[data-outcome="${result}"]`).waitFor();
             assert.equal(await page.locator('#overlay .used-tool-copy>strong').innerText(),'ダンベル');assert.ok((await page.locator('.dm-narration').innerText()).includes('つる'));assert.equal(await page.locator('#overlay .poco-talk, #overlay .story-next').count(),0);assert.ok(!/ポコ|Poco/.test(await page.locator('body').innerText()));
-            if(animate){assert.equal(await page.locator('#overlay').getAttribute('data-typing'),'true');const before=await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY);await page.locator('.tool-use').click();assert.equal(await page.locator('#overlay').getAttribute('data-typing'),'false');assert.equal(await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY),before);}
+            if(animate){assert.equal(await page.locator('#overlay').getAttribute('data-typing'),'true');const before=await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY);await page.locator('.result-story').click();assert.equal(await page.locator('#overlay').getAttribute('data-typing'),'false');assert.equal(await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY),before);}
             assert.ok(await page.locator('#overlay').evaluate(e=>e.getBoundingClientRect().height<=innerHeight*.55),'Result leaves the upper scene visible');
             assert.equal(await page.locator('.vines-moved').count(),result==='failure'?0:1,'Moving vines or using a weight must change the visible vines');
             if(!longResponse)assert.ok((await page.locator('.result-story').innerText()).length<=85);

@@ -16,12 +16,12 @@ export function createSceneCamera(root,reducedMotion){
     function freeze(source,near){
         const svg=source.cloneNode(true),original=[...source.querySelectorAll('*')],copies=[...svg.querySelectorAll('*')];
         svg.removeAttribute('style');svg.setAttribute('width','900');svg.setAttribute('height','1000');
-        const properties=['opacity','transform','transform-origin','transform-box','translate','fill','stroke','stroke-width','color'];
+        const properties=['opacity','transform','transform-origin','transform-box','translate','scale','fill','stroke','stroke-width','color'];
         for(let i=0;i<original.length;i++){
             const node=original[i],copy=copies[i];if(!node.matches('[class],circle[cx="655"]'))continue;
             const style=getComputedStyle(node);
             for(const property of properties){const value=style.getPropertyValue(property).replace(/url\(["']?[^)"']*#([^)"']+)["']?\)/g,'url(#$1)');if(value)copy.style.setProperty(property,value);}
-            for(const effect of node.getAnimations())if(effect.transitionProperty){const end=effect.effect?.getKeyframes().at(-1);for(const property of ['opacity','transform','translate'])if(end?.[property]!==undefined)copy.style.setProperty(property,end[property]);}
+            for(const effect of node.getAnimations())if(effect.transitionProperty||Number.isFinite(effect.effect?.getTiming().iterations)){const end=effect.effect?.getKeyframes().at(-1);for(const property of ['opacity','transform','translate','scale'])if(end?.[property]!==undefined)copy.style.setProperty(property,end[property]);}
             copy.style.filter='none';
         }
         for(const node of svg.querySelectorAll('[filter]'))node.remove();for(const node of svg.querySelectorAll('filter'))node.remove();
@@ -45,9 +45,10 @@ export function createSceneCamera(root,reducedMotion){
             const result={key:view.key,background,foreground};if(describe()?.key===view.key)cached=result;return result;
         }catch{return null;}finally{if(pending===job)pending=null;}})();return job.promise;
     }
-    function prepare(){clearTimeout(prepareTimer);if(!reducedMotion.matches&&!document.hidden)prepareTimer=setTimeout(()=>picture(),60);}
+    function prepare(refresh=false){if(refresh)cached=null;clearTimeout(prepareTimer);if(!reducedMotion.matches&&!document.hidden)prepareTimer=setTimeout(()=>picture(),60);}
     function animate(group,node,frames,options){
-        const effect=node.animate(frames,{fill:'both',...options});group.effects.push(effect);effect.finished?.catch(()=>{});return effect;
+        const effect=node.animate(frames,{fill:'both',...options});group.effects.push(effect);effect.finished?.catch(()=>{});
+        if(Number.isFinite(document.timeline.currentTime)){group.startTime??=document.timeline.currentTime;effect.startTime=group.startTime;}return effect;
     }
     function dispose(group){
         clearTimeout(group.timer);clearTimeout(group.watchdog);for(const effect of group.effects){try{effect.cancel();}catch{}}
@@ -86,12 +87,12 @@ export function createSceneCamera(root,reducedMotion){
             if(flight!==group)return;
             if(!snapshot){finish();return;}
             try{
-                const bounds=art().getBoundingClientRect(),overlay=document.createElement('div');overlay.className='camera-transition';overlay.setAttribute('aria-hidden','true');group.overlay=overlay;root.inert=true;root.dataset.camera='leaving';document.body.classList.add('is-travelling');
+                const bounds=art().getBoundingClientRect(),overlay=document.createElement('div');overlay.className='camera-transition';overlay.setAttribute('aria-hidden','true');group.overlay=overlay;document.body.append(overlay);root.inert=true;root.dataset.camera='leaving';document.body.classList.add('is-travelling');
                 if(snapshot){const distant=mount(group,snapshot,bounds,false),near=mount(group,snapshot,bounds,true);distant.style.transformOrigin=origin;near.style.transformOrigin=origin;
                     animate(group,distant,[{transform:'scale(1)',opacity:1},{offset:.63,transform:'translate3d(0,-8px,0) scale(1.38)',opacity:1},{transform:'translate3d(0,-14px,0) scale(1.75)',opacity:0}],{duration:850,easing:'cubic-bezier(.25,.1,.55,1)'});
                     animate(group,near,[{transform:'scale(1)',opacity:1},{offset:.63,transform:'translate3d(0,5px,0) scale(1.62)',opacity:.95},{transform:'translate3d(0,-10px,0) scale(2.1)',opacity:0}],{duration:800,easing:'cubic-bezier(.25,.1,.55,1)'});
                 }
-                const veil=document.createElement('div');veil.className='camera-veil';veil.style.background='radial-gradient(ellipse at '+origin+',#142d28f5,#102621ff)';overlay.append(veil);document.body.append(overlay);
+                const veil=document.createElement('div');veil.className='camera-veil';veil.style.background='radial-gradient(ellipse at '+origin+',#142d28f5,#102621ff)';overlay.append(veil);
                 animate(group,veil,[{opacity:0},{offset:.48,opacity:.98},{offset:.65,opacity:.8},{opacity:0}],{duration:1050,easing:'ease-in-out'});
                 group.timer=setTimeout(()=>{if(flight!==group)return;try{commitOnce(group);root.dataset.camera='arriving';group.timer=setTimeout(()=>clean(group),570);}catch{clean(group);}},480);
             }catch{finish();}
