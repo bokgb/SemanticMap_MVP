@@ -120,16 +120,16 @@ dialog[data-kind=result]:has(#overlay-footer [data-action=story-choice]) .result
 .gate-ready:not(.cleared) .gate-gap{opacity:.65}.gate-handle{opacity:.65}.gate-glimpse{position:absolute;left:37%;top:39%;width:42%;max-width:210px;margin:0;padding:4px 4px 0;background:#e8dfbb;border:2px solid #68795a;border-radius:8px;box-shadow:0 3px 0 #183c3280;z-index:2;pointer-events:none}.gate-glimpse:after{content:'';position:absolute;left:24%;top:100%;width:10px;height:10px;rotate:45deg;background:#e8dfbb;border-right:2px solid #68795a;border-bottom:2px solid #68795a}.glimpse-svg{display:block;width:100%;height:auto;border-radius:4px;background:#203b3b}.gate-glimpse figcaption{font-size:.62rem;line-height:1.5;text-align:center;color:#405a47;padding:3px 1px 5px}.gate-glimpse .lantern-flame{opacity:.65}.gate-glimpse .world-foreground{display:none}.is-travelling .gate-glimpse{opacity:0!important}dialog[data-kind=result]:has(#overlay-footer [data-action=story-choice]) .used-tool-copy>strong{font-size:.85rem}
 @media(min-width:780px){.gate-glimpse{left:37%;top:39%;max-width:230px}.gate-glimpse figcaption{font-size:.75rem}}
 
-.privacy-link{display:block;margin:8px auto 0;padding:3px 6px;min-height:30px;font-size:.65rem;font-weight:400;text-decoration:underline;text-underline-offset:4px;color:#e2d5aa}.gate-glimpse{left:32%;top:max(132px,32%);width:36%;z-index:4}.gate-ready:not(.cleared) .quest-tag,.gate-ready:not(.cleared) .hotspot-gate .hotspot-label,.gate-ready .feedback-photo{visibility:hidden}.gate-handle{opacity:.2}.gate-ready .gate-handle{opacity:.9}
+.privacy-link{display:block;margin:8px auto 0;padding:3px 6px;min-height:30px;font-size:.65rem;font-weight:400;text-decoration:underline;text-underline-offset:4px;color:#e2d5aa}.gate-glimpse{left:32%;top:max(132px,32%);width:36%;z-index:4}.gate-ready:not(.cleared) .hotspot-gate .hotspot-label,.gate-ready .feedback-photo{visibility:hidden}.gate-handle{opacity:.2}.gate-ready .gate-handle{opacity:.9}
 
 .gate-ready:not(.cleared) .hotspot-gate .hotspot-mark{visibility:hidden}
 @media(max-height:660px) and (max-width:779px){.gate-glimpse{top:118px;width:32%}}
 
 /* Durable puzzle preparations stay readable in the scene and the compact dock. */
-.episode-tasks{margin-left:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px 10px;color:#8a8668;font-size:.63rem;line-height:1.5}.episode-tasks .done{color:#4f7046;font-weight:700}
-.gate-jam{transform-box:fill-box;transform-origin:center;opacity:0;transition:opacity .35s,transform .45s}.gate-ready .gate-jam{opacity:1}.gate-unlatched .gate-jam{transform:translate(-95px,30px) rotate(-8deg);opacity:.4}
-.gate-ready:not(.gate-unlatched):not(.cleared) .hotspot-gate{left:44%;top:68%;width:28%;height:16%}.gate-ready:not(.gate-unlatched):not(.cleared) .hotspot-gate .hotspot-label,.gate-ready:not(.gate-unlatched):not(.cleared) .hotspot-gate .hotspot-mark{visibility:visible}
-.cave-path{opacity:.07;transition:opacity .5s}.path-found .cave-path{opacity:1}.path-handline{opacity:0}.has-handrail .path-handline{opacity:1}.path-secured .wet-ledge{opacity:.2}
+
+
+
+
 .fixed-windshield,.exit-arrow{opacity:0;transition:opacity .5s}.wind-blocked .fixed-windshield,.mark-found .exit-arrow{opacity:1}.wind-blocked .altar-flame{opacity:.6;scale:.8}
 
 /* Sparse foreground effects use opacity and transforms, including on iPhone. */
@@ -142,3 +142,10 @@ dialog[data-kind=result]:has(#overlay-footer [data-action=story-choice]) .result
 @media(prefers-reduced-motion:reduce){.scene-atmosphere *{animation:none!important}.ambient-word-a{opacity:.45}.ambient-word-b,.cave-drips{display:none}.scene-motes i{opacity:.35}.scene-air{opacity:.2}}
 
 .journal-page .memory-heading{font-size:.95rem;margin:24px 0 0}.journal-page>.primary{min-height:46px}
+
+/* The final reward is earned by the completed journey, with no extra task or API call. */
+.reward-page{text-align:center;padding-top:88px}.reward-page>h1{font-size:1.5rem;margin-bottom:12px}.reward-art{position:relative;width:138px;height:146px;margin:0 auto 8px;isolation:isolate}.reward-art:before{content:'';position:absolute;inset:-16px;border-radius:50%;background:radial-gradient(circle,#edcd826b,transparent 70%);animation:reward-glow 3s ease-in-out infinite}.forest-token-svg{position:relative;display:block;width:100%;height:100%;filter:drop-shadow(0 6px 0 #8f783d33);animation:reward-arrive 1s cubic-bezier(.2,.8,.2,1) both}.reward-sparks{position:absolute;inset:0;pointer-events:none}.reward-sparks i{position:absolute;left:50%;top:50%;width:5px;height:8px;background:#ad853b;border-radius:1px;rotate:calc(var(--spark)*45deg);animation:reward-spark 1.3s ease-out both;animation-delay:calc(var(--spark)*.04s)}.reward-get{font-size:.9rem;font-weight:700;color:#846329}.reward-title{display:grid;gap:3px;justify-items:center;margin:16px 0 10px}.reward-title small{font-size:.65rem;color:#8a805f}.reward-title strong{font-size:1.1rem;letter-spacing:.06em;color:#385e42;border-block:1px solid #a5ad7e;padding:7px 16px}.reward-story{font-size:.8rem;line-height:1.8;color:#647254;max-width:400px;margin:10px auto 22px}.reward-page .memory-heading{font-size:.8rem;font-weight:500;line-height:1.6;text-wrap:balance}.reward-page .memory-cards{margin-top:32px;text-align:left}
+@keyframes reward-arrive{0%{transform:translateY(18px) scale(.6) rotate(-15deg);opacity:0}60%{transform:translateY(-3px) scale(1.08) rotate(4deg);opacity:1}100%{transform:none;opacity:1}}
+@keyframes reward-spark{0%{opacity:0;transform:translateY(-30px) scale(.3)}25%{opacity:1}100%{opacity:0;transform:translateY(-103px) scale(.8)}}
+@keyframes reward-glow{50%{opacity:.4;transform:scale(.9)}}
+@media(prefers-reduced-motion:reduce){.forest-token-svg,.reward-art:before,.reward-sparks i{animation:none!important}.reward-sparks{display:none}}

@@ -1,7 +1,7 @@
 // Exhibition rules are independent of the experiment and research stores.
-import {candidateVerbs,CUSTOM_VERB,validCustomIdea,isCompanion} from './exhibition-actions.js?v=journey33';
-import {storyEvent,storyOptions,STORY_TAGS,STORY_VISUALS,DISCOVERIES} from './exhibition-story.js?v=journey33';
-import {WORLD_CHANGES,allowedWorldChanges,episodeFacts,episodeGoal,episodeResult,isSceneExit} from './exhibition-episodes.js?v=journey33';
+import {candidateVerbs,CUSTOM_VERB,validCustomIdea,isCompanion} from './exhibition-actions.js?v=goals35';
+import {storyEvent,storyOptions,STORY_TAGS,STORY_VISUALS,DISCOVERIES} from './exhibition-story.js?v=goals35';
+import {WORLD_CHANGES,allowedWorldChanges,episodeGoal,episodeResult,isSceneExit} from './exhibition-episodes.js?v=goals35';
 export const SAVE_KEY = 'semantic-map-adventure-exhibition-v01';
 export const SCENES = [
     {id:'ruins',title:'古びた遺跡',arrival:'門の奥から「だれか……」。石碑の上には「大きな音に注意」。',lead:'つるにおおわれた門の奥から、小さな声が聞こえる。風の音に混じって、「だれか」と。',
@@ -11,14 +11,14 @@ export const SCENES = [
         goal:'遺跡に入る道を見つけよう。',hint:'石碑の下の印を調べると、つるを切らずに門を開ける方法がわかりそうだ。',partial:'門や石碑に、先へ進む手がかりが見えてきた。',done:'石の門がゆっくり開く。奥へ続く道が現れた！',targets:[{id:'gate',name:'石の門',detail:'押しても動かない。つるの下に、取っ手と小さな留め具がある。'},{id:'tablet',name:'石碑',detail:'上は「大きな音に注意」。下の仕掛けの印だけ、ほこりで読めない。'},{id:'vines',name:'つる',detail:'つるが、門の取っ手と石碑にからみついている。'}]},
     {id:'cave',title:'灯を守る洞窟',arrival:'スライムが、小さな灯をかばっている。',lead:'洞窟の入口で、スライムが割れたランタンをかばっている。中の小さな精霊は、風に震えていた。',
         obstacle:'スライムは敵ではなさそうだ。でも、灯が消えそうで、ここを離れられない。横道は暗く、足元が見えない。',
-        clue:'ランタンの割れ目をふさぎ、暗い道の足元を確かめよう。ぬれた足場には、手すりやすべり止めが必要だ。',
+        clue:'灯を守って案内してもらう、スライムに道をあけてもらう、暗い横道を照らす。どれかひとつの方法で進める。',
         question:'どうすれば、ここを通れるだろう？',next:'洞窟の先に、木々の間から差し込む光が見える。',
-        goal:'先へ続く道を安全にしよう。灯も守れば、みんなで進める。',hint:'灯を直すだけでは、まだ歩けない。暗い道を調べて、すべる足場を安全にしよう。',partial:'灯とスライムの事情が、少しわかってきた。',done:'きみが選んだ道が、森の奥へ続いている。',targets:[{id:'monster',name:'魔物',detail:'「あの子の灯が消えちゃう」スライムは割れたランタンを守っている。'},{id:'darkness',name:'暗い道',detail:'スライムの横に細い道がある。暗くて足元が見えない。'},{id:'glow',name:'小さな灯',detail:'割れたランタンの中に、小さな精霊。風が入るたびに、灯が細くなる。'}]},
+        goal:'洞窟の先へ進む',hint:'スライム、小さな灯、暗い道。どれかに道具を使って、通れる方法を作ろう。全部を解決しなくていい。',partial:'灯とスライムの事情が、少しわかってきた。',done:'きみが選んだ道が、森の奥へ続いている。',targets:[{id:'monster',name:'魔物',detail:'「あの子の灯が消えちゃう」スライムは割れたランタンを守っている。'},{id:'darkness',name:'暗い道',detail:'スライムの横に細い道がある。暗くて足元が見えない。'},{id:'glow',name:'小さな灯',detail:'割れたランタンの中に、小さな精霊。風が入るたびに、灯が細くなる。'}]},
     {id:'altar',title:'精霊の祭壇',arrival:'祭壇の灯が消えている。出口の印も、暗くて見えない。',lead:'森の出口を示す祭壇に着いた。風よけは壊れ、灯は消えかけている。精霊が、最後の火種を守っていた。',
         obstacle:'「この灯がつながれば、帰り道が見える」。精霊は壊れた風よけと、動かなくなった印の輪を見つめている。',
-        clue:'壊れた風よけを道具で固定し、輪の内側の矢印を確かめよう。両方の準備ができたら、火をつなげる。',
+        clue:'祭壇の火を守る、輪の印から仕掛けを動かす、精霊に道を教えてもらう。どれかひとつで帰り道をひらける。',
         question:'きみの世界のものに、どんな気持ちをのせよう？',next:'森のしるしを手に、きみ自身の冒険を振り返ろう。',
-        goal:'風よけと輪を準備して、帰り道をひらこう。',hint:'風よけの修理と、輪の印の発見。両方が必要だよ。遺跡で覚えた印も使える。',partial:'火種が少し明るくなり、出口の印が見えてきた。',done:'灯がつながり、森のしるしがきみの手に落ちた。光の道が、出口へ続いている。',targets:[{id:'spirit',name:'精霊',detail:'「最後の火種は、まだここにある」。精霊が両手で、小さな光を守っている。'},{id:'altar',name:'祭壇',detail:'風よけの留め具が壊れている。輪の内側も暗く、回す向きがわからない。くぼみには赤い火種。'},{id:'memory',name:'冒険の思い出',detail:'持ってきた道具を見ると、ここまでの旅を思い出す。'}]}
+        goal:'森の帰り道をひらく',hint:'風よけを直すか、光で輪の仕掛けを見つけるか、道具を使って精霊と話そう。方法はひとつで大丈夫。',partial:'火種が少し明るくなり、出口の印が見えてきた。',done:'灯がつながり、森のしるしがきみの手に落ちた。光の道が、出口へ続いている。',targets:[{id:'spirit',name:'精霊',detail:'「最後の火種は、まだここにある」。精霊が両手で、小さな光を守っている。'},{id:'altar',name:'祭壇',detail:'風よけの留め具が壊れている。輪の内側も暗く、回す向きがわからない。くぼみには赤い火種。'},{id:'memory',name:'冒険の思い出',detail:'持ってきた道具を見ると、ここまでの旅を思い出す。'}]}
 ];
 export const LEGACY_SAMPLES = [
     {word:'ペン',kana:'ぺん',traits:['細い','書ける','硬い'],photo:'assets/sample-photos/pen.jpg'},
@@ -87,15 +87,13 @@ export function applyJudgment(s,{target,verb,itemId,idea},r,source) {
     if(s.phase!=='play'||!item||!object||s.cleared[s.stage]||s.attempts[s.stage]>=50||!(candidateVerbs(item,object).includes(verb)||verb===CUSTOM_VERB&&validCustomIdea(idea)))return false;
     validateJudgment(r);
     if(r.worldChange!==undefined&&!allowedWorldChanges(s,{target,verb,idea}).includes(r.worldChange))return false;
-    if(s.stage===1&&target==='glow'&&['照らす','調べる'].includes(verb)&&r.outcome!=='failure')r={...r,outcome:'partial',itemEffect:'keep',newName:'',narrative:'ランタンの割れ目から、風が入っている。灯を守るには、このすき間をふさぐ必要がありそうだ。'};
     r=episodeResult(s,{target,verb,idea},r);s.attempts[s.stage]++;
-    if(s.stage===1&&target==='glow'&&verb==='包む'&&r.outcome!=='failure'&&/ハンカチ|タオル|布|cloth|towel/i.test(item.word+' '+item.traits.join(' ')))r={...r,itemEffect:r.worldChange==='lantern-sheltered'?'consume':'keep',newName:''};
-    if(r.worldChange==='path-secured'&&verb==='結ぶ')r={...r,itemEffect:'consume',newName:''};
+    if(s.stage===1&&target==='glow'&&verb==='包む'&&r.outcome!=='failure'&&/ハンカチ|タオル|布|cloth|towel/i.test(item.word+' '+item.traits.join(' ')))r={...r,itemEffect:['lantern-sheltered','escort-light'].includes(r.worldChange)?'consume':'keep',newName:''};
     s.cleared[s.stage]=isSceneExit(s.stage,r.worldChange);
     const companion=isCompanion(item),actionText=verb===CUSTOM_VERB?idea.trim():verb,sentence=companion?`きみは${item.word}に、${object.name}を「${actionText}」と頼んだ。`:`きみは${item.word}で、${object.name}に「${actionText}」を試した。`;
     const effect=companion?'consume':r.outcome==='failure'?'keep':r.itemEffect;
     const departure=typeof r.departure==='string'&&r.departure.trim()?r.departure.slice(0,100):`${item.word}は一度の手助けを終え、光の粒になって消えた。`;
-    s.log.push({stage:s.stage,word:item.word,target:object.name,verb:actionText,sentence,toolUse:typeof r.toolUse==='string'?r.toolUse.slice(0,120):'',outcome:r.outcome,narrative:r.narrative,source,effect,worldChange:r.worldChange,nextHook:r.nextHook,...(companion?{kind:'companion',departure,photo:item.photo}:{}),...storyEvent(s.stage,{target,verb,idea},item,r,s.cleared[s.stage])});
+    s.log.push({ruleSet:'goals-1',stage:s.stage,word:item.word,target:object.name,verb:actionText,sentence,toolUse:typeof r.toolUse==='string'?r.toolUse.slice(0,120):'',outcome:r.outcome,narrative:r.narrative,source,effect,worldChange:r.worldChange,nextHook:r.nextHook,...(companion?{kind:'companion',departure,photo:item.photo}:r.outcome==='success'||effect!=='keep'?{photo:item.photo}:{}),...storyEvent(s.stage,{target,verb,idea},item,r,s.cleared[s.stage])});
     s.progress[s.stage]=s.cleared[s.stage]?2:episodeGoal(s).step;
     if(s.log.at(-1).storyTags.includes('rune'))s.log.at(-1).narrative=s.log.at(-1).consequence;
     if(effect==='consume')s.bag=s.bag.filter(i=>i.id!==itemId);
@@ -107,8 +105,9 @@ export function applyJudgment(s,{target,verb,itemId,idea},r,source) {
 export function takeStoryChoice(s,id){
     const choice=storyOptions(s).find(c=>c.id===id);if(!choice)return null;
     const stage=s.stage;s.cleared[stage]=isSceneExit(stage,choice.worldChange);
+    const evidence=s.log.filter(l=>l.stage===stage&&l.source!=='story'&&l.outcome!=='failure').at(-1),item=evidence&&s.bag.find(i=>i.word===evidence.word);if(evidence&&!evidence.photo&&item)evidence.photo=item.photo;
     const tags=choice.worldChange==='enter-force'?['noise']:choice.worldChange==='escort-light'?['friend','rescued']:choice.worldChange==='leave-guardian'?['bypass']:[];
-    s.log.push({stage,word:choice.word,target:['石の門','魔物','祭壇'][stage],verb:choice.verb,sentence:choice.toolUse,toolUse:choice.toolUse,outcome:'success',narrative:choice.narrative,source:'story',effect:'keep',worldChange:choice.worldChange,nextHook:'',storyTags:tags,visual:choice.visual||'mend',consequence:''});
+    s.log.push({ruleSet:'goals-1',stage,word:choice.word,target:['石の門','魔物','祭壇'][stage],verb:choice.verb,sentence:choice.toolUse,toolUse:choice.toolUse,outcome:'success',narrative:choice.narrative,source:'story',effect:'keep',worldChange:choice.worldChange,nextHook:'',storyTags:tags,visual:choice.visual||'mend',consequence:''});
     s.progress[stage]=s.cleared[stage]?2:episodeGoal(s).step;
     return choice;
 }
@@ -119,7 +118,6 @@ export function fallbackJudgment(s,action) {
     const result=(outcome,toolUse,narrative,itemEffect='keep')=>{
         return {outcome,toolUse:'きみは'+toolUse,narrative,itemEffect,newName:''};
     };
-    const facts=episodeFacts(s);
     if(isCompanion(item)){
         const act=v===CUSTOM_VERB?String(action.idea||'').trim():v;
         let outcome='failure',narrative='手を尽くしたが、目の前の仕掛けは動かなかった。';
@@ -129,23 +127,21 @@ export function fallbackJudgment(s,action) {
         return {...result(outcome,`${word}に${target}を「${act}」と頼み、手助けしてもらった。`,narrative,'consume'),departure:`${word}は一度の手助けを終え、光の粒になって消えた。`};
     }
     if(v===CUSTOM_VERB)return result('failure',`${word}で${target}に「${String(action.idea||'').trim()}」を試した。`,'使い方を確かめきれず、道はまだ開かない。道具は手元に残った。');
-    if(s.stage===0&&action.target==='gate'&&facts.gateReady&&!facts.gateUnlatched&&/支える|直す|押す|開ける|動かす|重りにする|結ぶ/.test(v))return result('success',`${word}で${target}の下に挟まった石を動かし、引き出した。`,'ごとん。石が外れ、門が動くようになった。');
-    if(s.stage===1&&action.target==='darkness'&&facts.path&&!facts.pathSecured&&/結ぶ|支える|こする/.test(v))return result('success',v==='結ぶ'?`${word}を${target}の壁ぎわに結び、手すりを作った。`:v==='こする'?`${word}で${target}のぬれた足場をこすり、水気をぬぐった。`:`${word}を${target}の岩のすき間に固定し、手をかけられるように支えた。`,'足元を確かめても、もうすべらない。安全に通れそうだ。',v==='こする'?'keep':'consume');
     if(action.target==='glow'&&v==='包む'&&/ハンカチ|タオル|布/.test(word))return result('success',`${word}で${target}のランタンを包み、割れ目から入る風を防いだ。`,'灯がふくらみ、小さな精霊が顔を上げた。スライムが道をあける。','consume');
     if(action.target==='glow'&&['結ぶ','支える','直す'].includes(v)&&/ロープ|ひも|紐|ハンカチ|布|ペン/.test(word))return result('success',`${word}で${target}のランタンの割れた風よけを支えた。`,'すき間風が止まり、小さな精霊がほっと息をついた。道がひらく。');
     if(s.stage===2&&action.target==='altar'&&['包む','結ぶ'].includes(v)&&/ロープ|ひも|紐|ハンカチ|タオル|布/.test(word))return result('success',`${word}で${target}の風よけを固定し、残った火種を守った。`,'ぽっ。灯が戻り、祭壇の印から出口へ光が伸びた。');
-    if(s.stage===2&&action.target==='altar'&&['支える','重りにする','直す'].includes(v))return result('partial',`${word}で${target}の壊れた留め具を支え、風よけを動かした。`,'風が弱まり、火種が赤くなった。もう少し、すき間をふさげそうだ。');
+    if(s.stage===2&&action.target==='altar'&&['支える','重りにする','直す'].includes(v))return result('success',`${word}で${target}の留め具を支え、風よけを固定した。`,'風が止まり、残っていた火種が灯になった。帰り道に光が伸びる。');
     if(action.target==='vines'&&v==='切る'&&/はさみ|ハサミ|鋏|ナイフ|カッター|剪刀/.test(word))return result('success',`${word}の刃で${target}を一本ずつ切り、門の取っ手から取りのぞいた。`,'ぱちん。つるが落ち、きみが取っ手を回すと石の門が開いた。');
-    if(action.target==='vines'&&['動かす','重りにする'].includes(v)&&/ダンベル|おもり|重り|哑铃/.test(word))return result('partial',`${word}を重りにして${target}を引っぱり、石碑にかかる部分をずらした。`,'ぎしり。つるがずれ、石碑の文字が現れた。門はまだ動かない。');
-    if(action.target==='gate'&&['開ける','押す'].includes(v)&&/ダンベル|おもり|重り|哑铃/.test(word))return result('partial',`${word}を${target}に押し当て、重さをかけて動かそうとした。`,'石がこすれ、門のすき間から風が吹いた。通るにはまだ狭い。');
+    if(action.target==='vines'&&['動かす','重りにする'].includes(v)&&/ダンベル|おもり|重り|哑铃/.test(word))return result('success',`${word}を重りにして${target}を引っぱり、門の取っ手からずらした。`,'ぎしり。つるが外れ、門が開いた。重さを使う工夫で、先へ進める。');
+    if(action.target==='gate'&&['開ける','押す'].includes(v)&&/ダンベル|おもり|重り|哑铃/.test(word))return result('success',`${word}を${target}に押し当て、重さをかけて押し開けた。`,'ゴン。門が動き、通れるすき間がひらいた。');
     if(action.target==='tablet'&&['調べる','なぞる'].includes(v)&&/ペン|鉛筆|筆|ハサミ|はさみ|硬い|固い|金属/.test(word+' '+item.traits.join(' ')))return result('partial',`${word}の先で${target}の溝をたどり、かすれた文字を確かめた。`,'ほこりが落ち、文字が現れた。門の取っ手にも、同じ印がある。');
     if(action.target==='tablet'&&v==='書く'&&/ペン|鉛筆|筆/.test(word))return result('partial',`${word}で${target}のかすれた文字をなぞって書き、形を確かめた。`,'線がつながり、門にも刻まれた古い印の形が見えてきた。');
     if(action.target==='tablet'&&v==='こする'&&/ハンカチ|タオル|布/.test(word))return result('partial',`${word}で${target}のほこりをぬぐい、かすれた溝を確かめた。`,'ほこりの下に古い印が現れた。門の取っ手にも、同じ形がある。');
     if(action.target==='tablet'&&v==='たたく'&&candidateVerbs(item,{id:'tablet'}).includes(v))return result('partial',`${word}を${target}に軽く当て、響きの違いを聞いた。`,'一角だけ、こん、と音が変わった。門と同じ印の下に、継ぎ目が見える。');
-    if(action.target==='vines'&&v==='結ぶ'&&/ロープ|ひも|紐|ハンカチ/.test(word))return result('partial',`${word}を${target}に結び、石碑の前から引き寄せた。`,'つるが少しずれ、石碑の印が見えてきた。門の取っ手には、まだつるが残る。');
+    if(action.target==='vines'&&v==='結ぶ'&&/ロープ|ひも|紐|ハンカチ/.test(word))return result('success',`${word}を${target}に結び、門の取っ手から引きよせた。`,'するり。つるが横にまとまり、門を開けられた。');
     if(action.target==='memory'&&v==='伝える')return result('success',`${word}を手に${target}を振り返り、旅で工夫したことを精霊に伝えた。`,'精霊はきみの話にうなずき、森のしるしを差し出した。');
-    if(/書く|伝える/.test(v)&&/ペン|鉛筆|筆/.test(word))return result(s.stage===2?'success':'partial',`${word}で${target}についての気持ちを文字にして伝えた。`,s.stage===2?'精霊は言葉を読み、うなずくと、きみへ森のしるしを差し出した。':'書き留めた形が、仕掛けの印と重なった。門は、まだ動かない。');
-    if(v==='照らす'&&/ライト|懐中電灯|スマホ|スマートフォン/.test(word))return result(['darkness','altar'].includes(action.target)?'success':'partial',`${word}の光を${target}に向け、見えなかったところを照らした。`,action.target==='darkness'?'光が岩肌をすべり、スライムの横を通る安全な道が見えた。':action.target==='glow'?'割れ目から風が入っている。小さな精霊が、震える手でそこを指した。':action.target==='altar'?'祭壇の影に出口の印が現れ、精霊が森のしるしをきみに渡した。':'光の先に、今まで見えなかった細かな形が浮かんだ。');
+    if(s.stage===2&&['spirit','memory'].includes(action.target)&&/書く|伝える/.test(v)&&/ペン|鉛筆|筆/.test(word))return result(s.stage===2?'success':'partial',`${word}で${target}についての気持ちを文字にして伝えた。`,s.stage===2?'精霊は言葉を読み、うなずくと、きみへ森のしるしを差し出した。':'書き留めた形が、仕掛けの印と重なった。門は、まだ動かない。');
+    if(v==='照らす'&&/ライト|懐中電灯|スマホ|スマートフォン/.test(word))return result(['darkness','altar'].includes(action.target)?'success':'partial',`${word}の光を${target}に向け、見えなかったところを照らした。`,action.target==='darkness'?'光が横道を照らす。きみはその光を頼りに、洞窟を抜けた。':action.target==='glow'?'割れ目から風が入っている。小さな精霊が、震える手でそこを指した。':action.target==='altar'?'祭壇の影に出口の印が現れ、精霊が森のしるしをきみに渡した。':'光の先に、今まで見えなかった細かな形が浮かんだ。');
     if(v==='渡す'&&['monster','spirit'].includes(action.target)&&/パン|コーラ|水|お茶|花|菓子/.test(word))return result('success',`${word}を${target}にそっと差し出し、受け取ってもらった。`,action.target==='monster'?'魔物は表情をゆるめ、大きな体をずらして道をあけた。':'精霊は贈りものにほほえみ、きみへ森のしるしを差し出した。','consume');
     if(/飾る|楽しませる/.test(v)&&/花|葉/.test(word))return result(action.target==='altar'||action.target==='spirit'?'success':'partial',`${word}の色や形を生かして${target}を飾り、目を楽しませた。`,action.target==='altar'||action.target==='spirit'?'精霊は飾りの色にほほえみ、きみへ森のしるしを差し出した。':'飾りの色に視線が向いた。注意は引けたが、通り道は変わらない。');
     return result('failure',`${word}で${target}に「${v}」を試したが、うまく作用しなかった。`,'目の前の状況は変わらない。使った道具は、無事に手元に残った。');

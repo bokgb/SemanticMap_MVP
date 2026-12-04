@@ -9,7 +9,7 @@ await fs.mkdir(output,{recursive:true});
 const report={live,checks:[],responses:[],errors:[]},photo='data:image/jpeg;base64,AAAA';
 const friend=(id='friend')=>({id,kind:'companion',word:'写真の友だち',kana:'しゃしんのともだち',traits:['手で支えられる','話せる'],photo,sample:false});
 const play=(companion=friend())=>({...freshState(),phase:'play',stage:0,prepared:3,shots:3,bag:[{...SAMPLES[3],id:'pen',sample:true},companion]});
-const judgment=(outcome='partial')=>({outcome,toolUse:'きみは写真の友だちに、石の門を支えるよう頼んだ。',narrative:'門が少し動いたが、つるが取っ手に残っている。',itemEffect:'keep',newName:'',departure:'写真の友だちは手助けを終え、光の粒になって消えた。'});
+const judgment=(outcome='partial')=>({outcome,toolUse:'きみは写真の友だちに、石の門を支えるよう頼んだ。',narrative:outcome==='success'?'門が開き、通れる道がひらいた。':'門が少し動いたが、つるが取っ手に残っている。',itemEffect:'keep',newName:'',departure:'写真の友だちは手助けを終え、光の粒になって消えた。'});
 // Consumption belongs to the game state, regardless of the model's itemEffect.
 for(const outcome of ['success','partial','failure']){
     const s=play(),action={target:'gate',verb:'支える',itemId:'friend'};
@@ -17,7 +17,7 @@ for(const outcome of ['success','partial','failure']){
     assert.equal(s.bag.some(i=>i.id==='friend'),false);assert.equal(s.log[0].effect,'consume');
     assert.equal(s.log[0].kind,'companion');assert.equal(s.log[0].photo,photo);assert.ok(s.log[0].departure);
     assert.ok(restoreState(JSON.stringify(s)));assert.equal(applyJudgment(s,action,judgment(),'ai'),false);
-    if(outcome==='success'){assert.equal(s.cleared[0],false);assert.ok(takeStoryChoice(s,'turn-handle'));assert.ok(enterStage(s));assert.equal(s.bag.some(i=>i.id==='friend'),false);}
+    if(outcome==='success'){assert.equal(s.cleared[0],true);assert.ok(enterStage(s));assert.equal(s.bag.some(i=>i.id==='friend'),false);}
 }
 const ordinary=play({...SAMPLES[0],id:'scissors'});
 assert.ok(applyJudgment(ordinary,{target:'gate',verb:'調べる',itemId:'scissors'},judgment('failure'),'ai'));assert.equal(ordinary.bag.length,2);
@@ -57,7 +57,7 @@ for(const name of live?['chromium']:['chromium','webkit']){
             assert.ok(body.generationConfig.response_schema.required.includes('departure'));
             if(mode==='held'){held=route;heldResolve();return;}
             if(mode==='offline')return route.fulfill({status:503,body:'offline'});
-            return route.fulfill(response({...judgment(mode),worldChange:mode==='failure'?'none':body.generationConfig.response_schema.properties.worldChange.enum.find(c=>c!=='none')||'none',nextHook:'門の開け方を選ぼう。'}));
+            return route.fulfill(response({...judgment(mode),worldChange:mode==='failure'?'none':mode==='success'?'enter-quiet':'gate-ready',nextHook:'門の開け方を選ぼう。'}));
         });
         const save=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),SAVE_KEY);
         const seed=async state=>{await page.evaluate(({key,state})=>localStorage.setItem(key,JSON.stringify(state)),{key:SAVE_KEY,state});await page.reload();};

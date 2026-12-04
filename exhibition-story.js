@@ -1,5 +1,5 @@
 // Story consequences come from committed actions, never from generated prose alone.
-import {episodeFacts,episodeGoal} from './exhibition-episodes.js?v=journey33';
+import {episodeFacts,episodeGoal} from './exhibition-episodes.js?v=goals35';
 export const STORY_TAGS=['noise','rune','friend','rescued','bypass','cut','shift'];
 export const STORY_VISUALS=['cut','shift','rune','knock','offer','light','shelter','mend','open','fail'];
 export const DISCOVERIES=['guardian','lantern'];
@@ -11,11 +11,11 @@ export function storyEvent(stage,action,item,result,cleared){
         const change=result.worldChange;
         if(stage===0&&striking&&['gate','tablet'].includes(action.target)||change==='enter-force')tags.push('noise');
         if(change==='rune-read')tags.push('rune');
-        if(change==='gate-ready'&&action.target==='vines')tags.push(cutting?'cut':'shift');
+        if(stage===0&&action.target==='vines'&&change!=='none')tags.push(cutting?'cut':'shift');
         if(change==='escort-light')tags.push('friend','rescued');
         if(change==='leave-guardian')tags.push('bypass');
-        const visual=change==='rune-read'?'rune':change==='gate-ready'&&action.target==='vines'?(cutting?'cut':'shift'):change==='gate-unlatched'?'shift':change.startsWith('enter-')?'open':change==='guardian-calm'?'offer':change==='lantern-sheltered'?'shelter':change==='path-found'?'light':change==='path-secured'?'mend':change==='wind-blocked'?'mend':change==='exit-mark-found'?'rune':ok?'mend':'fail';
-        return {storyTags:tags,visual,consequence:change==='rune-read'?'下の印は「取っ手を左へ」。でも、門の下には石が挟まっている。':''};
+        const visual=change==='rune-read'?'rune':stage===0&&action.target==='vines'&&change!=='none'?(cutting?'cut':'shift'):change==='gate-unlatched'?'shift':change.startsWith('enter-')?'open':change==='guardian-calm'?'offer':['lantern-sheltered','escort-light'].includes(change)?'shelter':change==='leave-guardian'?(action.target==='monster'?'offer':'light'):change==='path-found'?'light':change==='path-secured'?'mend':change==='wind-blocked'?'mend':change==='exit-mark-found'||change==='exit-aligned'?'rune':change==='light-connected'?'light':change==='spirit-guidance'?'offer':ok?'mend':'fail';
+        return {storyTags:tags,visual,consequence:change==='rune-read'?'下の印は「取っ手を左へ」。この手順で門を開けられる。':''};
     }
     let visual=ok?'mend':'fail',consequence='';
     if(stage===0){
@@ -46,69 +46,52 @@ export function storyFacts(state){
     return {noisy:tags.has('noise'),rune:tags.has('rune'),friend:tags.has('friend'),rescued:tags.has('rescued'),bypass:tags.has('bypass'),cut:tags.has('cut'),shift:tags.has('shift'),discovered:(state.discoveries||[]).includes('lantern'),...episodeFacts(state)};
 }
 export function storyScene(state,base,stage=state.stage){
-    if(!base)return base;const facts=storyFacts(state),scene={...base,targets:base.targets.map(t=>({...t}))};
-    if(stage===0&&facts.rune){
-        scene.arrival='石碑の下の印は「取っ手を左へ」。取っ手は動いたが、門の下に石が挟まっている。';
-        scene.obstacle='取っ手は動く。でも、下に挟まった石が門を止めている。道具で取りのぞけそうだ。';
-        scene.clue='上の警告は「大きな音に注意」。下の印は「取っ手を左へ」。門にも同じ印がある。';
-        scene.hint='門の下に挟まった石を、写真の道具でどかしてみよう。';
-        scene.targets.find(t=>t.id==='tablet').detail='下の印は「取っ手を左へ」。もう読めた。門を開ける手順と、この印を覚えた。';
-        scene.targets.find(t=>t.id==='gate').detail='取っ手は左に回る。でも、門の下に石が挟まって動かない。';
-    }
+    if(!base)return base;const f=storyFacts(state),scene={...base,targets:base.targets.map(t=>({...t}))},goal=episodeGoal(state,stage);
+    scene.goalLabel=goal.label;scene.goal=goal.label;scene.nextGoal=goal.next;scene.hint=goal.next;
+    if(stage===0&&f.rune){scene.arrival='石碑の下には「取っ手を左へ」。門を開ける方法がわかった。';scene.targets.find(t=>t.id==='tablet').detail='下の印は「取っ手を左へ」。もう読めた。この手順で門を開けられる。';scene.targets.find(t=>t.id==='gate').detail='取っ手を左へ回せば開く。道具でつるをどかして進む方法もある。';}
+    if(stage===0&&f.gateReady){if(!f.rune)scene.targets.find(t=>t.id==='gate').detail='取っ手に手が届く。このまま門を開けて進める。';scene.obstacle='取っ手に手が届く。門を開けて進めそうだ。';if(f.cut)scene.targets.find(t=>t.id==='vines').detail='切ったつるは地面に落ちている。取っ手は使える。';}
     if(stage===1){
-        scene.arrival=facts.noisy?'ゴン！ 岩の音に、スライムが身を固くした。背中に小さな灯が見える。':'「しーっ」。スライムが、背中の小さな灯をかばっている。';
-        scene.lead=facts.noisy?'遺跡で鳴った音が、洞窟まで響いていた。スライムが身を固くして入口を守っている。':'足音をひそめて洞窟へ入る。スライムはきみに気づかず、小さな灯を見つめている。';
-        scene.targets.find(t=>t.id==='monster').detail=facts.noisy?'「びっくりした……大きな音はやめて。あの子の灯が消えちゃう」':'「あの子のランタンが割れちゃった。風が入ると、灯が消えるんだ」';
-        if(facts.discovered)scene.arrival='割れたランタンの中で、小さな精霊が震えている。風を防げそうなものは？';
+        scene.arrival=f.noisy?'大きな音にスライムが振り向いた。後ろに、守っている小さな灯が見える。':'スライムが、小さな灯をかばって道をふさいでいる。';
+        scene.lead='洞窟を抜ければ、森の奥へ進める。スライムのそばには小さな灯、横には暗い道がある。';
+        scene.targets.find(t=>t.id==='monster').detail='「灯を置いていけないんだ」。道具で安心させたり、気を引いたりすれば、通れそうだ。';
+        if(f.sheltered)scene.targets.find(t=>t.id==='glow').detail='灯は守れた。スライムの案内で、このまま先へ進める。';
+        if(f.path)scene.targets.find(t=>t.id==='darkness').detail='横道は見つかった。この道を通って、洞窟の先へ進める。';
+        if(f.calm)scene.targets.find(t=>t.id==='monster').detail='スライムは安心したようだ。「向こうへ行くなら、こっちだよ」';
     }
     if(stage===2){
-        scene.arrival=facts.rescued?'助けた小さな精霊が、きみの肩に止まる。祭壇の灯は、まだ消えたままだ。':facts.friend?'後ろから、ぺたぺた。スライムが、小さな灯を運んできた。':'祭壇の灯が消えている。出口の印も、暗くて見えない。';
-        scene.clue=facts.friend?'洞窟の友だちが灯を運んできた。風よけと輪の準備ができれば、その灯を分けてもらえる。':facts.rune?'祭壇の輪に、遺跡の石碑と同じ印がある。覚えた向きが役立ちそうだ。':base.clue;
-        scene.targets.find(t=>t.id==='memory').detail=facts.rune?'石碑で見つけた印と、祭壇の輪の形が同じだ。':facts.friend?'洞窟で手を貸した相手が、今はきみのそばにいる。':'ここまで、道具をどう使ってきただろう。祭壇にも生かせる工夫は？';
-    }
-    const objective=episodeGoal(state,stage);scene.goalLabel=objective.label;scene.goal=objective.label;scene.nextGoal=objective.next;
-    if(stage===0&&facts.gateReady){
-        scene.arrival=objective.next;scene.obstacle=facts.gateUnlatched?'挟まった石は外れ、門が動く。奥の灯に風を当てずに進めるだろうか。':'取っ手は動いたが、門の下に石が挟まっている。石をどかす道具が必要だ。';scene.hint=objective.next;
-        scene.targets.find(t=>t.id==='gate').detail=facts.gateUnlatched?'挟まった石はもう外れた。門のすき間にスライムと小さな灯。開け方を選ぼう。':'門の下に石が挟まっている。硬い道具でてこにするか、引き出せそうだ。';
-        if(facts.cut)scene.targets.find(t=>t.id==='vines').detail='切ったつるは地面に落ちている。門の取っ手は、もう使える。';
-    }
-    if(stage===1){
-        scene.goal=objective.label;scene.hint=objective.next;
-        scene.arrival=objective.next;
-        if(facts.calm)scene.targets.find(t=>t.id==='monster').detail='「手を貸してくれるんだね」。スライムが灯のそばをあけた。道を歩く準備は、まだ必要だ。';
-        if(facts.sheltered)scene.targets.find(t=>t.id==='glow').detail='割れ目はふさがり、灯は落ち着いている。もう直さなくていい。次は道を安全にしよう。';
-        if(facts.path)scene.targets.find(t=>t.id==='darkness').detail=facts.pathSecured?'足場は安全になった。灯も守れたら、みんなで先へ進める。ひとりで進むこともできる。':'見つけた道は、ぬれた細い足場だ。結べるものを手すりにするか、すべる足元を安定させよう。';
-        scene.obstacle=objective.next;
-    }
-    if(stage===2){
-        scene.hint=objective.next;
-        scene.arrival=objective.next;scene.obstacle=objective.next;
-        scene.targets.find(t=>t.id==='altar').detail=facts.windBlocked&&facts.markFound?'風よけは固定できた。輪の矢印は左向き。回す向きを選ぼう。':facts.windBlocked?'風よけはもう直った。輪の内側だけが暗い。光か道具で印を確かめよう。':facts.markFound?'輪の矢印は左向き。もう調べなくていい。壊れた風よけを、道具で固定しよう。':base.targets.find(t=>t.id==='altar').detail;
+        scene.arrival=f.rescued?'守った小さな精霊も、きみのそばにいる。祭壇の向こうが、森の出口だ。':'精霊が、消えかけた祭壇の灯を見つめている。この先に帰り道があるらしい。';
+        scene.targets.find(t=>t.id==='memory').detail=f.rune?'石碑で覚えた左向きの印が、この輪にもある。同じ手順が使えそうだ。':'ここまで使った写真の道具を見せて、精霊に旅のことを伝えられそうだ。';
+        if(f.windBlocked)scene.targets.find(t=>t.id==='altar').detail='風よけは直った。残った火種を灯につなげれば、帰り道がひらく。';
+        else if(f.markFound)scene.targets.find(t=>t.id==='altar').detail='出口の印は左向き。輪を合わせれば、風よけを直さずに道がひらく。';
     }
     return scene;
 }
 export function storyOptions(state){
     if(state.phase!=='play'||state.cleared[state.stage])return [];
     const f=storyFacts(state),options=[];
-    if(state.stage===0&&f.gateUnlatched){
-        options.push({id:f.rune?'ruin-mechanism':'turn-handle',label:'灯に風を当てず、そっと開ける',detail:'声の主を驚かせないように進む。',word:f.rune?'石碑で覚えた印':'空いた取っ手',verb:'門をそっと開ける',worldChange:'enter-quiet',visual:'open',toolUse:f.rune?'きみは石碑の印の通りに取っ手を回し、門を細く開けた。':'きみは空いた取っ手を回し、体で風をよけながら門を開けた。',narrative:'すう……。風をさえぎって門を抜ける。スライムがほっとして、小さな灯を抱え直した。'});
-        options.push({id:'force-gate',label:'一気に開ける（音と風）',detail:'急げるけれど、大きな音と風が出そうだ。',word:'空いた取っ手',verb:'門を一気に開ける',worldChange:'enter-force',visual:'knock',toolUse:'きみは取っ手をつかみ、石の門を一気に押し開けた。',narrative:'ゴン！ 風が吹き込み、スライムが「灯が！」と叫んだ。入口に立ちはだかり、こちらを警戒している。'});
-        return options;
+    if(state.stage===0&&f.gateReady){
+        options.push({id:f.rune?'ruin-mechanism':'turn-handle',label:f.rune?'石碑の通りに、取っ手を左へ回す':'取っ手を回し、そっと開ける',detail:'わかった手順で、門の向こうへ。',word:f.rune?'石碑で覚えた印':'空いた取っ手',verb:'門をそっと開ける',worldChange:'enter-quiet',visual:'open',toolUse:'きみは取っ手を左へ回し、石の門を静かに開けた。',narrative:'ギイ……。門の向こうに道が続いている。きみの工夫で、森の奥へ進める。'});
+        options.push({id:'force-gate',label:'門を一気に押し開ける',detail:'音は響くが、通り道はひらく。',word:'空いた取っ手',verb:'門を一気に開ける',worldChange:'enter-force',visual:'knock',toolUse:'きみは取っ手をつかみ、石の門を一気に押し開けた。',narrative:'ゴン！ 音が森に響いた。それでも、門の向こうへ続く道はひらいた。'});return options;
     }
     if(state.stage===1){
-        if(f.sheltered&&f.pathSecured)options.push({id:'ask-guardian',label:'スライムたちと、安全な道を進む',detail:'守った灯と、作った足場。両方の工夫を使おう。',word:'スライムの協力',verb:'灯を守って洞窟を抜ける',worldChange:'escort-light',visual:'shelter',toolUse:'きみは安全にした足場を選び、スライムと灯を囲んで進んだ。',narrative:'灯は消えずに洞窟を抜けた。小さな精霊が顔を上げる。「帰り道は、祭壇の先だよ」'});
-        if(f.pathSecured)options.push({id:'take-sidepath',label:'ひとりで、安全な道を進む',detail:'灯と守り手は、洞窟に残る。',word:'安全にした横道',verb:'足場を選んで進む',worldChange:'leave-guardian',visual:'light',toolUse:'きみは道具で安全にした足場を一歩ずつ確かめ、横道を通った。',narrative:'足音の先に森の光。スライムは灯のそばに残った。ここから先は、自分の工夫が頼りだ。'});
-        return options;
+        if(f.sheltered)options.push({id:'ask-guardian',label:'守った灯と一緒に進む',detail:'スライムが、出口まで案内してくれる。',word:'守った灯',verb:'灯を守って洞窟を抜ける',worldChange:'escort-light',visual:'shelter',toolUse:'きみは守った灯を囲み、スライムの案内で洞窟を抜けた。',narrative:'小さな精霊が顔を上げた。「助けてくれて、ありがとう」'});
+        else if(f.calm)options.push({id:'ask-guardian',label:'教えてもらった道を進む',detail:'安心したスライムが、道をあけてくれる。',word:'スライムの道案内',verb:'教わった道を進む',worldChange:'leave-guardian',visual:'offer',toolUse:'きみは安心したスライムに道をあけてもらい、洞窟を抜けた。',narrative:'「祭壇は向こうだよ」。スライムは灯のそばから、きみを見送った。'});
+        if(f.path)options.push({id:'take-sidepath',label:'見つけた横道を進む',detail:'灯と守り手は、洞窟に残る。',word:'見つけた横道',verb:'横道を進む',worldChange:'leave-guardian',visual:'light',toolUse:'きみは道具で見つけた横道を通り、洞窟を抜けた。',narrative:'道の先に、森の光。自分で見つけた道が、きみを先へ運んだ。'});return options;
     }
     if(state.stage!==2)return options;
-    if(f.windBlocked&&f.markFound){
-        if(f.friend)options.push({id:'shared-light',label:'輪を左へ回し、友だちの灯をつなぐ',detail:'道も灯も守った工夫が、最後につながる。',word:'友だちの灯',verb:'灯を分けてもらう',worldChange:'light-connected',visual:'light',toolUse:'きみは輪を左へ回し、洞窟で守った友だちの灯を祭壇に移した。',narrative:'ぽっ。あのとき守った灯が、森の出口を照らした。精霊がきみに森のしるしを渡す。'});
-        options.push({id:'align-exit',label:'輪を左へ回し、火種をつなぐ',detail:'直した風よけと、見つけた印を使おう。',word:'見つけた出口の印',verb:'出口の印を合わせる',worldChange:'exit-aligned',visual:'rune',toolUse:'きみは矢印の通りに輪を左へ回し、守った火種を灯につないだ。',narrative:'カチリ。輪が光り、帰り道が現れた。精霊がきみに森のしるしをのせる。'});
-    }else if(f.rune&&!f.markFound)options.push({id:'remembered-rune',label:'石碑で覚えた印と、見比べる',detail:'道具で見た手順は「左へ」。輪にも同じ印がある。',word:'石碑で覚えた印',verb:'印の向きを確かめる',worldChange:'exit-mark-found',visual:'rune',toolUse:'きみは遺跡で覚えた左向きの印を、祭壇の輪と見比べた。',narrative:'同じ印だ。回す向きは左。遺跡で見つけた手がかりが、ここで役に立った。'});
+    if(f.rescued)options.push({id:'shared-light',label:'守った友だちの灯を、祭壇へ',detail:'洞窟での工夫が、帰り道をひらく。',word:'友だちの灯',verb:'灯を分けてもらう',worldChange:'light-connected',visual:'light',toolUse:'きみは洞窟で守った友だちに、祭壇の灯をつけてもらった。',narrative:'ぽっ。あのとき守った灯が、帰り道を照らした。精霊が森のしるしを手渡す。'});
+    if(f.windBlocked)options.push({id:'connect-ember',label:'守った火種を、灯につなぐ',detail:'輪の仕掛けを直さなくても、帰り道がひらく。',word:'守った火種',verb:'火種をつなぐ',worldChange:'light-connected',visual:'light',toolUse:'きみは風の止まった祭壇で、残った火種を灯につないだ。',narrative:'ぽっ。灯が戻り、森の出口へ光が伸びた。精霊が森のしるしを手渡す。'});
+    if(f.markFound||f.rune)options.push({id:f.markFound?'align-exit':'remembered-rune',label:f.markFound?'出口の印に、輪を合わせる':'石碑で覚えた向きに、輪を回す',detail:'火をつける方法とは、別の帰り道。',word:f.markFound?'見つけた出口の印':'石碑で覚えた印',verb:'印の向きに輪を回す',worldChange:'exit-aligned',visual:'rune',toolUse:'きみは左向きの印に輪を合わせ、出口の仕掛けを動かした。',narrative:'カチリ。輪が光り、帰り道が現れた。精霊が森のしるしを手渡す。'});
     return options;
 }
 export function storyEnding(state){
     const f=storyFacts(state);
     const usedRune=state.log.some(l=>l.stage===2&&l.source==='story'&&l.verb==='印の向きを確かめる');
     return f.rescued?'肩の小さな精霊と、出口へ。助けた灯が、きみの帰り道を照らした。':f.friend?'スライムが手を振っている。きみは森に、小さな友だちを残して帰った。':usedRune?'覚えていた印が、帰り道をひらいた。きみは森の秘密をひとつ持ち帰った。':f.rune?'身近な道具で帰り道をひらき、石碑で知った森の秘密も持ち帰った。':'身近な道具で、きみは自分の帰り道をひらいた。森のしるしが、手の中で光っている。';
+}
+
+export function storyReward(state){
+    const f=storyFacts(state);
+    return {name:'森のしるし',title:f.rescued?'灯を守る冒険者':f.bypass?'道を見つける冒険者':f.rune?'ひらめきの冒険者':'道をひらく冒険者',
+        tools:[...new Set(state.log.filter(l=>l.source!=='story'&&!['failure','assist'].includes(l.outcome)).map(l=>l.word))].slice(0,4)};
 }
