@@ -107,9 +107,9 @@ function captureControls(){const disabled=state.shots<1?'disabled':'';return `<d
 const PHOTO_NOTICE='<p>選択した写真は、画像認識およびゲーム内の処理のためGoogle Gemini APIへ送信されます。</p><p>写真とプレイ記録は、この端末のブラウザに保存されます。右上のリセット操作で、本展示の保存データを削除できます。</p><p>氏名や連絡先などの個人情報が写った写真は使用しないでください。</p>';
 const openingBeats=[
     {title:'目覚め',mood:'cold',line:'目を開けると、知らない森の中だった。\n冷たい風に、思わず肩が震える。\n目の前で、小さな焚き火が揺れる。',answer:'火に手をかざす'},
-    {title:'小さなぬくもり',mood:'warm',line:'火に手をかざすと、指先が温まる。\n手元のカメラが、淡く光った。\n画面に、不思議な言葉が浮かぶ。',answer:'画面をのぞく'},
-    {title:'写真のちから',mood:'magic',line:'「写したものは、この森で道具になる。」\n精霊が守る「森のしるし」。\nそれが、森の出口を教えてくれる。',answer:'森の奥を見つめる'},
-    {title:'出発のまえに',mood:'ready',line:'焚き火の先から、小さな声が聞こえる。\n困ったら、写真の道具を使おう。\n身近なものの写真を、3枚持っていこう。',answer:'道具を選ぶ'}
+    {title:'小さなぬくもり',mood:'warm',line:'火に手をかざすと、指先が温まる。\nカメラが光り、画面に文字が浮かんだ。\n「出口を知る精霊は、森の奥にいる。」',answer:'続きを読む'},
+    {title:'写真のちから',mood:'magic',line:'「このカメラで撮ったものは、\n写真から飛び出してくる。\nこの森で、本物の道具として使えるんだ。」',answer:'森の奥を見つめる'},
+    {title:'出発のまえに',mood:'ready',line:'森の奥から、小さな声が聞こえる。\n冒険に出る準備をしよう。\n身近なものを3つ撮って、道具をそろえよう。',answer:'道具を準備する'}
 ];
 function campCues(){return '<div class="camp-cues" aria-hidden="true"><span class="camp-sfx sfx-wind">ヒュウ…</span><span class="camp-sfx sfx-fire">パチ…</span><div class="camp-camera-glow">'+icon('camera')+'</div><span class="camp-sfx sfx-magic">キラッ</span></div>';}
 function syncAmbience(){ambience.sync(state.phase==='prep'?'ready':state.phase==='intro'&&Number.isInteger(state.openingStep)?openingBeats[state.openingStep].mood:'');}
@@ -142,7 +142,7 @@ function render(){
         const started=Number.isInteger(state.openingStep);
         html=`<section class="intro game-cover ${started?'with-opening':''}">${worldArt('camp')}${started?openingMarkup():`<div class="cover-title"><p>その写真で、きみの道をひらこう。</p><h1>きみの<br><em>小さな冒険</em></h1></div><div class="cover-start">${button('start',icon('camera')+'はじめる')}<small>5〜8分の小さな冒険</small>${button('privacy','写真について','text privacy-link')}</div>`} </section>`;
     }else if(state.phase==='prep'){
-        html=`<section class="preparation"><div class="prep-world">${worldArt('camp')}<div class="scene-heading"><span class="chapter-count">出発のまえに</span><h1>写真を3枚、持っていこう。</h1></div></div><div class="pack-dock"><div class="dock-heading"><h2>${icon('bag')} きみのもちもの</h2><span>${state.prepared}<small> / 3</small></span></div>${bagMarkup()}${state.prepared<3?captureControls():button('depart','冒険に出る', 'primary departure-button')}</div></section>`;
+        html=`<section class="preparation"><div class="prep-world">${worldArt('camp')}<div class="scene-heading"><span class="chapter-count">冒険の準備</span><h1>身近なものを3つ、撮ろう。</h1></div></div><div class="pack-dock"><div class="dock-heading"><h2>${icon('bag')} きみのもちもの</h2><span>${state.prepared}<small> / 3</small></span></div>${bagMarkup()}${state.prepared<3?captureControls():button('depart','冒険に出る', 'primary departure-button')}</div></section>`;
     }else if(state.phase==='play'&&journey){
         root.className='view-play has-journey';html=`<div class="play-layout journey-layout">${stageArt()}<div class="control-dock journey-dock">${journeyMarkup()}</div></div>`;
     }else if(state.phase==='play'){
