@@ -2,9 +2,10 @@
 export const ACTION_VERBS=['調べる','動かす','切る','結ぶ','照らす','飾る','渡す','楽しませる','伝える','書く','開ける','直す','戦う','押す','たたく','なぞる','こする','支える','重りにする','見せる','包む'];
 export const ACTION_CACHE_KEY='semantic-map-adventure-exhibition-actions-v1';
 export const CUSTOM_VERB='工夫する';
+export const isCompanion=item=>item?.kind==='companion';
 export const validCustomIdea=idea=>typeof idea==='string'&&idea.trim().length>0&&idea.trim().length<=60;
-export const ACTION_GUIDANCE='For each item and target choose up to 3 distinct, physically coherent Japanese actions in order of suitability. These are ATTEMPTS, not guaranteed solutions: allow probing, making sounds, wiping, supporting, tying and social uses when the real item supports them, even if they may fail or only reveal a clue. Use only allowed verbs and actual physical properties. Return [] only if no coherent shortcut fits; never fill slots with unrelated actions or generic investigation that ignores the item. Plain scissors cannot illuminate a tablet or cut stone, but can trace or tap it. Bread cannot cut vines. A dumbbell can shift vines, support something, knock on stone or act as a weight, never emit light. Cloth can wipe dust, tie, decorate or be shown to an NPC. Any item can help tell a memory about the journey. No arbitrary magic or invented abilities. Offer different approaches rather than synonyms for one correct answer.';
-export const actionCacheKey=(stage,targetId,item)=>JSON.stringify([stage,targetId,item.id,item.word,item.traits,'story-3']);
+export const ACTION_GUIDANCE='For each item and target choose up to 3 distinct, physically coherent Japanese actions in order of suitability. These are ATTEMPTS, not guaranteed solutions: allow probing, making sounds, wiping, supporting, tying and social uses when the real item supports them, even if they may fail or only reveal a clue. Use only allowed verbs and actual physical properties. Return [] only if no coherent shortcut fits; never fill slots with unrelated actions or generic investigation that ignores the item. Plain scissors cannot illuminate a tablet or cut stone, but can trace or tap it. Bread cannot cut vines. A dumbbell can shift vines, support something, knock on stone or act as a weight, never emit light. Cloth can wipe dust, tie, decorate or be shown to an NPC. Any item can help tell a memory about the journey. For kind:companion, the photo summons a one-use helper, not a handheld object: actions mean asking that helper to act. Use its listed assistance or one modest listed fictional power; ordinary people can move/support things, investigate and talk. Never give the companion itself away, use a person as a weight, or invent an omnipotent power. For kind:item, no arbitrary magic or invented abilities. Offer different approaches rather than synonyms for one correct answer.';
+export const actionCacheKey=(stage,targetId,item)=>JSON.stringify([stage,targetId,item.id,item.word,item.traits,item.kind||'item','companion-1']);
 export function sceneActionSchema(scene){return {type:'OBJECT',properties:Object.fromEntries(scene.targets.map(target=>[target.id,{type:'ARRAY',items:{type:'STRING',enum:ACTION_VERBS}}])),required:scene.targets.map(target=>target.id)};}
 function abilities(item){
     const word=item?.word||'',traits=(item?.traits||[]).join(' '),all=word+' '+traits;
@@ -22,6 +23,15 @@ function abilities(item){
 export function candidateVerbs(item,target){
     if(!item||!target)return [];
     const a=abilities(item),id=target.id,living=['monster','spirit'].includes(id),physical=!living&&!['darkness','memory'].includes(id);
+    if(isCompanion(item))return ACTION_VERBS.filter(verb=>({
+        '調べる':id!=='memory','動かす':physical,'切る':a.cut&&id==='vines',
+        '照らす':a.light&&['tablet','gate','darkness','altar','glow','monster'].includes(id),
+        '楽しませる':living,'伝える':living||id==='memory','開ける':id==='gate',
+        '押す':physical,'たたく':physical,'なぞる':id==='tablet','こする':physical,
+        '支える':['gate','vines','altar','glow'].includes(id),'戦う':id==='monster',
+        '書く':a.write&&['tablet','memory'].includes(id),'結ぶ':a.tie&&['vines','gate','altar','glow'].includes(id),
+        '包む':a.cloth&&['glow','altar'].includes(id)
+    })[verb]);
     return ACTION_VERBS.filter(verb=>({
         '調べる':id!=='memory', '動かす':physical, '切る':a.cut&&id==='vines',
         '結ぶ':a.tie&&['vines','gate','altar','glow'].includes(id), '照らす':a.light&&['tablet','gate','darkness','altar','glow','monster'].includes(id),
@@ -41,6 +51,15 @@ export function validateActions(result,item,target){
 }
 export function fallbackActions(item,target){
     const a=abilities(item),id=target.id,preferred=[];
+    if(isCompanion(item)){
+        if(a.cut&&id==='vines')preferred.push('切る');
+        if(a.light)preferred.push('照らす');
+        if(['gate','glow','altar'].includes(id))preferred.push('支える');
+        if(id==='vines')preferred.push('動かす');
+        if(['monster','spirit','memory'].includes(id))preferred.push('伝える','楽しませる');
+        preferred.push('調べる');
+        return preferred.filter(v=>candidateVerbs(item,target).includes(v)).slice(0,3);
+    }
     if(a.cut&&id==='vines')preferred.push('切る');
     if(a.light&&['darkness','tablet','gate','altar','glow','monster'].includes(id))preferred.push('照らす');
     if(a.cloth&&['glow','altar'].includes(id))preferred.push('包む');

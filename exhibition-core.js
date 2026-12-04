@@ -1,5 +1,5 @@
 // Exhibition rules are independent of the experiment and research stores.
-import {candidateVerbs,CUSTOM_VERB,validCustomIdea} from './exhibition-actions.js?v=story25';
+import {candidateVerbs,CUSTOM_VERB,validCustomIdea,isCompanion} from './exhibition-actions.js?v=companion28';
 import {storyEvent,storyOptions,storyEnding,STORY_TAGS,STORY_VISUALS,DISCOVERIES} from './exhibition-story.js?v=tablet26';
 export const SAVE_KEY = 'semantic-map-adventure-exhibition-v01';
 export const SCENES = [
@@ -35,8 +35,9 @@ export const SAMPLES = [
 ];
 export const freshState = () => ({version:1,phase:'intro',openingStep:null,openingLine:0,stage:-1,shots:3,prepared:0,bag:[],log:[],discoveries:[],attempts:[0,0,0],progress:[0,0,0],cleared:[false,false,false],letter:'',reply:'',replySource:'',replyAuthor:'spirit',startedAt:Date.now()});
 export function validItem(item) {
-    return item && typeof item.id==='string' && typeof item.word==='string' && item.word.trim().length>0 && item.word.length<=30 && typeof item.kana==='string' && item.kana.length<=40 && Array.isArray(item.traits) && item.traits.length<=6 && item.traits.every(t=>typeof t==='string'&&t.length<=40) && typeof item.photo==='string' && item.photo.length<500000 && (/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(item.photo)||[...SAMPLES,...LEGACY_SAMPLES].some(s=>s.photo===item.photo));
+    return item && (item.kind===undefined||['item','companion'].includes(item.kind)) && typeof item.id==='string' && typeof item.word==='string' && item.word.trim().length>0 && item.word.length<=30 && typeof item.kana==='string' && item.kana.length<=40 && Array.isArray(item.traits) && item.traits.length<=6 && item.traits.every(t=>typeof t==='string'&&t.length<=40) && validPhotoSource(item.photo);
 }
+function validPhotoSource(photo){return typeof photo==='string'&&photo.length<500000&&(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo)||[...SAMPLES,...LEGACY_SAMPLES].some(s=>s.photo===photo));}
 export function restoreState(raw) {
     try {
         const s=JSON.parse(raw);
@@ -48,6 +49,7 @@ export function restoreState(raw) {
         if(!s.attempts.every(n=>Number.isInteger(n)&&n>=0&&n<=50)||!s.progress.every(n=>Number.isInteger(n)&&n>=0&&n<=2)||!s.cleared.every(b=>typeof b==='boolean'))return null;
         if(!Array.isArray(s.log)||s.log.length>153||s.log.some(l=>!l||!Number.isInteger(l.stage)||l.stage<0||l.stage>2||!['success','partial','failure','assist'].includes(l.outcome)||['sentence','narrative','word','target','verb','source','effect'].some(k=>typeof l[k]!=='string'||l[k].length>500)))return null;
         if(s.log.some(l=>l.toolUse!==undefined&&(typeof l.toolUse!=='string'||l.toolUse.length>120)))return null;
+        if(s.log.some(l=>l.kind!==undefined&&!['item','companion'].includes(l.kind)||l.departure!==undefined&&(typeof l.departure!=='string'||l.departure.length>100)||l.photo!==undefined&&!validPhotoSource(l.photo)))return null;
         if(s.discoveries!==undefined&&(!Array.isArray(s.discoveries)||s.discoveries.length>DISCOVERIES.length||s.discoveries.some(d=>!DISCOVERIES.includes(d))))return null;
         if(s.log.some(l=>l.storyTags!==undefined&&(!Array.isArray(l.storyTags)||l.storyTags.length>STORY_TAGS.length||l.storyTags.some(t=>!STORY_TAGS.includes(t)))||l.visual!==undefined&&!STORY_VISUALS.includes(l.visual)||l.consequence!==undefined&&(typeof l.consequence!=='string'||l.consequence.length>120)))return null;
         if(['letter','reply','replySource'].some(k=>typeof s[k]!=='string'||s[k].length>2000)||!Number.isFinite(s.startedAt))return null;
@@ -71,6 +73,7 @@ export function validateJudgment(r,context) {
     if(['transform','damage'].includes(r.itemEffect)&&!r.newName.trim())throw Error('Missing transformed name');
     if(context&&(typeof r.toolUse!=='string'||!r.toolUse.trim()||r.toolUse.length>120||!r.toolUse.includes(context.word)||!r.toolUse.includes(context.target)))throw Error('Missing tool or target in action');
     if(context?.actor==='player'&&!r.toolUse.startsWith('きみは'))throw Error('The player must perform the photographed tool action');
+    if(context?.kind==='companion'&&(typeof r.departure!=='string'||!r.departure.trim()||r.departure.length>100))throw Error('Missing companion departure');
     if(context&&/ダンベル|哑铃/.test(context.word)&&!/(光|反射)/.test((context.traits||[]).join(' '))&&/照ら|発光|光を出/.test(r.toolUse+' '+r.narrative))throw Error('The photographed weight is not a light source');
     return r;
 }
@@ -83,12 +86,14 @@ export function applyJudgment(s,{target,verb,itemId,idea},r,source) {
     const observingLantern=s.stage===1&&target==='glow'&&r.outcome==='partial'&&['照らす','調べる'].includes(verb);
     s.progress[s.stage]=Math.min(observingLantern?1:2,s.progress[s.stage]+(r.outcome==='success'?2:r.outcome==='partial'?1:0));
     s.cleared[s.stage]=s.progress[s.stage]>=2;
-    const actionText=verb===CUSTOM_VERB?idea.trim():verb,sentence=`きみは${item.word}で、${object.name}に「${actionText}」を試した。`;
-    s.log.push({stage:s.stage,word:item.word,target:object.name,verb:actionText,sentence,toolUse:typeof r.toolUse==='string'?r.toolUse.slice(0,120):'',outcome:r.outcome,narrative:r.narrative,source,effect:r.outcome==='failure'?'keep':r.itemEffect,...storyEvent(s.stage,{target,verb,idea},item,r,s.cleared[s.stage])});
+    const companion=isCompanion(item),actionText=verb===CUSTOM_VERB?idea.trim():verb,sentence=companion?`きみは${item.word}に、${object.name}を「${actionText}」と頼んだ。`:`きみは${item.word}で、${object.name}に「${actionText}」を試した。`;
+    const effect=companion?'consume':r.outcome==='failure'?'keep':r.itemEffect;
+    const departure=typeof r.departure==='string'&&r.departure.trim()?r.departure.slice(0,100):`${item.word}は一度の手助けを終え、光の粒になって消えた。`;
+    s.log.push({stage:s.stage,word:item.word,target:object.name,verb:actionText,sentence,toolUse:typeof r.toolUse==='string'?r.toolUse.slice(0,120):'',outcome:r.outcome,narrative:r.narrative,source,effect,...(companion?{kind:'companion',departure,photo:item.photo}:{}),...storyEvent(s.stage,{target,verb,idea},item,r,s.cleared[s.stage])});
     if(s.log.at(-1).storyTags.includes('rune'))s.log.at(-1).narrative=s.log.at(-1).consequence;
-    if(r.outcome!=='failure'){
-        if(r.itemEffect==='consume')s.bag=s.bag.filter(i=>i.id!==itemId);
-        if(['transform','damage'].includes(r.itemEffect)){item.word=r.newName;item.kana='';item.traits=r.itemEffect==='damage'?['壊れている']:['変化した'];}
+    if(effect==='consume')s.bag=s.bag.filter(i=>i.id!==itemId);
+    if(r.outcome!=='failure'&&!companion){
+        if(['transform','damage'].includes(effect)){item.word=r.newName;item.kana='';item.traits=effect==='damage'?['壊れている']:['変化した'];}
     }
     return true;
 }
@@ -114,6 +119,14 @@ export function fallbackJudgment(s,action) {
         if(outcome==='partial'&&clears)narrative=['重ねた工夫で仕掛けが動き、石の門がゆっくり開いた。','確かめた手がかりがつながり、洞窟を通れる道筋が見えた。','きみの気持ちが伝わり、精霊が森のしるしをきみの手にのせた。'][s.stage];
         return {outcome,toolUse:'きみは'+toolUse,narrative,itemEffect,newName:''};
     };
+    if(isCompanion(item)){
+        const act=v===CUSTOM_VERB?String(action.idea||'').trim():v;
+        let outcome='failure',narrative='手を尽くしたが、目の前の仕掛けは動かなかった。';
+        if(v==='切る'&&action.target==='vines'){outcome='success';narrative='サクッ。つるが落ち、きみが取っ手を回すと門が開いた。';}
+        else if(v==='照らす'){outcome=action.target==='darkness'||action.target==='altar'?'success':'partial';narrative=action.target==='darkness'?'光が岩肌を照らし、横道を通る足場が見えた。':'光が差し、隠れていた印やすき間が見えてきた。';}
+        else if(['調べる','動かす','支える','押す','開ける','なぞる','こする','伝える','楽しませる','結ぶ','包む'].includes(v)){outcome='partial';narrative=action.target==='tablet'?'ほこりが落ち、門の取っ手と同じ印が現れた。':action.target==='monster'?'スライムが振り向き、警戒が少しゆるんだ。':action.target==='glow'?'風が弱まった。ランタンの割れ目は、まだふさぐ必要がある。':'手助けで少し状況が変わった。先へ進むための手がかりが見える。';}
+        return {...result(outcome,`${word}に${target}を「${act}」と頼み、手助けしてもらった。`,narrative,'consume'),departure:`${word}は一度の手助けを終え、光の粒になって消えた。`};
+    }
     if(v===CUSTOM_VERB)return result('failure',`${word}で${target}に「${String(action.idea||'').trim()}」を試した。`,'使い方を確かめきれず、道はまだ開かない。道具は手元に残った。');
     if(action.target==='glow'&&v==='包む'&&/ハンカチ|タオル|布/.test(word))return result('success',`${word}で${target}のランタンを包み、割れ目から入る風を防いだ。`,'灯がふくらみ、小さな精霊が顔を上げた。スライムが道をあける。','consume');
     if(action.target==='glow'&&['結ぶ','支える','直す'].includes(v)&&/ロープ|ひも|紐|ハンカチ|布|ペン/.test(word))return result('success',`${word}で${target}のランタンの割れた風よけを支えた。`,'すき間風が止まり、小さな精霊がほっと息をついた。道がひらく。');

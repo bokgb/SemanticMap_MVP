@@ -107,3 +107,6 @@ body.is-travelling,.is-travelling :is(#adventure,.play-layout,.preparation){back
 @keyframes leaf-drop{from{opacity:1;transform:translate(0,0) rotate(0deg)}to{opacity:0;transform:translate(calc((var(--leaf) - 1)*32px),120px) rotate(150deg)}}
 @media(max-height:660px) and (max-width:779px){.story-option span{display:none}.story-options{gap:5px}.story-option{padding:6px 9px}.control-dock:has(.story-options){padding-block:10px}.story-options+.photo-nudge{margin:4px 0}}
 @media(prefers-reduced-motion:reduce){.scene-feedback *{animation:none!important}.cut-slash,.cut-leaf{display:none}}
+
+/* One-use photo companions share the existing bag and action flow. */
+.bag-slot.companion{border-color:#71866b}.bag-slot .companion-card-badge{top:3px;bottom:auto;right:2px;background:#315b47ed;color:#fff5cf;font-size:.54rem;padding:2px 3px;border-radius:2px}.companion-note{font-size:.74rem!important;line-height:1.5!important;color:#647451;margin:7px 0!important}.companion-departure{font-size:.78rem!important;line-height:1.6;color:#687554;border-top:1px dashed #bec09c;padding-top:6px;margin-top:6px}.log-entry .companion-departure{display:block}
