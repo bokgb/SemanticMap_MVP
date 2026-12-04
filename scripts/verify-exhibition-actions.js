@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {SCENES,SAMPLES,freshState,applyJudgment,assist} from '../exhibition-core.js';
-import {candidateVerbs,validateActions,fallbackActions} from '../exhibition-actions.js';
+import {SCENES,SAMPLES,LEGACY_SAMPLES,freshState,restoreState,applyJudgment,assist} from '../exhibition-core.js';
+import {candidateVerbs,validateActions,fallbackActions,CUSTOM_VERB,validCustomIdea,availableActions} from '../exhibition-actions.js';
 
 const cases=[
     {id:'scissors-vines',word:'ハサミ',traits:['刃がある','金属','切れる'],target:'vines',verbs:['切る','動かす'],required:['切る']},
@@ -28,4 +28,18 @@ assert.equal(state.progress[0],1);
 const stuck={...freshState(),phase:'play',stage:0,prepared:3,shots:1};
 assert.equal(assist(stuck,true),false);stuck.shots=0;assert.ok(assist(stuck,true));assert.equal(stuck.attempts[0],0);assert.equal(stuck.log.at(-1).outcome,'assist');
 
+// New kits add physically different routes while historical sample saves still restore.
+assert.deepEqual(SAMPLES.slice(0,3).map(i=>i.word),['ハサミ','ロープ','懐中電灯']);
+for(const old of LEGACY_SAMPLES){const saved={...freshState(),phase:'prep',prepared:1,shots:2,bag:[{...old,id:'legacy',sample:true}]};assert.ok(restoreState(JSON.stringify(saved)));}
+const cloth=SAMPLES.find(i=>i.word==='ハンカチ'),rope=SAMPLES.find(i=>i.word==='ロープ'),weight=cases[2];
+assert.ok(fallbackActions(cloth,{id:'tablet'}).includes('こする'));assert.ok(fallbackActions(rope,{id:'vines'}).includes('結ぶ'));assert.ok(fallbackActions(weight,{id:'tablet'}).includes('たたく'));
+for(const item of SAMPLES){assert.ok(fallbackActions(item,{id:'memory'}).includes('伝える'));assert.ok(SCENES.some(scene=>scene.targets.some(target=>fallbackActions(item,target).length)));}
+assert.deepEqual(availableActions({verbs:[]},weight,{id:'tablet'}).verbs,['たたく','こする']);
+assert.equal(validCustomIdea('   '),false);assert.equal(validCustomIdea('あ'.repeat(61)),false);
+const customState={...freshState(),phase:'play',stage:0,prepared:3,shots:1,bag:[{...cases[3],id:'bread',photo:LEGACY_SAMPLES[1].photo,kana:'ぱん'}]};
+const customAction={target:'vines',itemId:'bread',verb:CUSTOM_VERB,idea:'つるにパンを押し当ててみる'};
+assert.equal(applyJudgment(customState,{...customAction,idea:''},verdict,'ai'),false);
+assert.equal(applyJudgment(customState,{...customAction,target:'missing'},verdict,'ai'),false);
+const failure={...verdict,outcome:'failure',itemEffect:'consume',toolUse:'きみはパンをつるに押し当てたが、押しのけられなかった。',narrative:'やわらかいパンはつぶれ、つるは動かなかった。'};
+assert.ok(applyJudgment(customState,customAction,failure,'ai'));assert.equal(customState.bag.length,1);assert.equal(customState.progress[0],0);assert.equal(customState.shots,1);assert.equal(customState.log.at(-1).verb,customAction.idea);assert.ok(restoreState(JSON.stringify(customState)));
 await import('./verify-exhibition-preload.js');

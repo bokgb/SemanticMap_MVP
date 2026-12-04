@@ -1,5 +1,5 @@
 // Exhibition rules are independent of the experiment and research stores.
-import {candidateVerbs} from './exhibition-actions.js?v=solo14';
+import {candidateVerbs,CUSTOM_VERB,validCustomIdea} from './exhibition-actions.js?v=freedom22';
 export const SAVE_KEY = 'semantic-map-adventure-exhibition-v01';
 export const SCENES = [
     {id:'ruins',title:'古びた遺跡',arrival:'つるにおおわれた門。奥から、風の音がする。',lead:'きみが森を抜けると、つるにおおわれた石の門が現れた。向こうから、かすかな風の音が聞こえる。',
@@ -18,16 +18,23 @@ export const SCENES = [
         question:'きみの世界のものに、どんな気持ちをのせよう？',next:'森のしるしを手に、きみ自身の冒険を振り返ろう。',
         goal:'精霊に気持ちを伝えて、森のしるしをもらおう。',hint:'贈りもの、飾り、思い出の言葉。あなたらしい伝え方を考えてみよう。',partial:'祭壇の光が増え、精霊がほほえんだ。',done:'精霊はきみに森のしるしを手渡した。きみの冒険は、ここでひと区切り。',targets:[{id:'spirit',name:'精霊',detail:'「きみは、何を大切にしているの？」精霊がたずねた。'},{id:'altar',name:'祭壇',detail:'光る祭壇には、まだ何も飾られていない。'},{id:'memory',name:'冒険の思い出',detail:'持ってきた道具を見ると、ここまでの旅を思い出す。'}]}
 ];
-export const SAMPLES = [
+export const LEGACY_SAMPLES = [
     {word:'ペン',kana:'ぺん',traits:['細い','書ける','硬い'],photo:'assets/sample-photos/pen.jpg'},
     {word:'パン',kana:'ぱん',traits:['食べられる','やわらかい'],photo:'assets/sample-photos/bread.jpg'},
     {word:'花',kana:'はな',traits:['きれい','飾れる'],photo:'assets/sample-photos/flower.jpg'},
     {word:'葉っぱ',kana:'はっぱ',traits:['軽い','緑','飾れる'],photo:'assets/sample-photos/leaf.jpg'},
     {word:'コーラ',kana:'こーら',traits:['飲める','液体','容器'],photo:'assets/sample-photos/cola.png'}
 ];
+export const SAMPLES = [
+    {word:'ハサミ',kana:'はさみ',traits:['刃がある','硬い','握れる'],photo:'assets/exhibition-items/scissors.svg'},
+    {word:'ロープ',kana:'ろーぷ',traits:['長い','しなやか','結べる'],photo:'assets/exhibition-items/rope.svg'},
+    {word:'懐中電灯',kana:'かいちゅうでんとう',traits:['光を出す','硬い','持てる'],photo:'assets/exhibition-items/flashlight.svg'},
+    LEGACY_SAMPLES[0],LEGACY_SAMPLES[1],
+    {word:'ハンカチ',kana:'はんかち',traits:['布','柔らかい','拭ける','結べる'],photo:'assets/exhibition-items/cloth.svg'}
+];
 export const freshState = () => ({version:1,phase:'intro',openingStep:null,openingLine:0,stage:-1,shots:3,prepared:0,bag:[],log:[],attempts:[0,0,0],progress:[0,0,0],cleared:[false,false,false],letter:'',reply:'',replySource:'',replyAuthor:'spirit',startedAt:Date.now()});
 export function validItem(item) {
-    return item && typeof item.id==='string' && typeof item.word==='string' && item.word.trim().length>0 && item.word.length<=30 && typeof item.kana==='string' && item.kana.length<=40 && Array.isArray(item.traits) && item.traits.length<=6 && item.traits.every(t=>typeof t==='string'&&t.length<=40) && typeof item.photo==='string' && item.photo.length<500000 && (/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(item.photo)||SAMPLES.some(s=>s.photo===item.photo));
+    return item && typeof item.id==='string' && typeof item.word==='string' && item.word.trim().length>0 && item.word.length<=30 && typeof item.kana==='string' && item.kana.length<=40 && Array.isArray(item.traits) && item.traits.length<=6 && item.traits.every(t=>typeof t==='string'&&t.length<=40) && typeof item.photo==='string' && item.photo.length<500000 && (/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(item.photo)||[...SAMPLES,...LEGACY_SAMPLES].some(s=>s.photo===item.photo));
 }
 export function restoreState(raw) {
     try {
@@ -64,14 +71,14 @@ export function validateJudgment(r,context) {
     if(context&&/ダンベル|哑铃/.test(context.word)&&!/(光|反射)/.test((context.traits||[]).join(' '))&&/照ら|発光|光を出/.test(r.toolUse+' '+r.narrative))throw Error('The photographed weight is not a light source');
     return r;
 }
-export function applyJudgment(s,{target,verb,itemId},r,source) {
+export function applyJudgment(s,{target,verb,itemId,idea},r,source) {
     const scene=SCENES[s.stage],object=scene?.targets.find(t=>t.id===target),item=s.bag.find(i=>i.id===itemId);
-    if(s.phase!=='play'||s.cleared[s.stage]||s.attempts[s.stage]>=50||!candidateVerbs(item,object).includes(verb))return false;
+    if(s.phase!=='play'||!item||!object||s.cleared[s.stage]||s.attempts[s.stage]>=50||!(candidateVerbs(item,object).includes(verb)||verb===CUSTOM_VERB&&validCustomIdea(idea)))return false;
     validateJudgment(r);s.attempts[s.stage]++;
     s.progress[s.stage]=Math.min(2,s.progress[s.stage]+(r.outcome==='success'?2:r.outcome==='partial'?1:0));
     s.cleared[s.stage]=s.progress[s.stage]>=2;
-    const sentence=`きみは${item.word}で、${object.name}に「${verb}」を試した。`;
-    s.log.push({stage:s.stage,word:item.word,target:object.name,verb,sentence,toolUse:typeof r.toolUse==='string'?r.toolUse.slice(0,120):'',outcome:r.outcome,narrative:r.narrative,source,effect:r.outcome==='failure'?'keep':r.itemEffect});
+    const actionText=verb===CUSTOM_VERB?idea.trim():verb,sentence=`きみは${item.word}で、${object.name}に「${actionText}」を試した。`;
+    s.log.push({stage:s.stage,word:item.word,target:object.name,verb:actionText,sentence,toolUse:typeof r.toolUse==='string'?r.toolUse.slice(0,120):'',outcome:r.outcome,narrative:r.narrative,source,effect:r.outcome==='failure'?'keep':r.itemEffect});
     if(r.outcome!=='failure'){
         if(r.itemEffect==='consume')s.bag=s.bag.filter(i=>i.id!==itemId);
         if(['transform','damage'].includes(r.itemEffect)){item.word=r.newName;item.kana='';item.traits=r.itemEffect==='damage'?['壊れている']:['変化した'];}
@@ -92,11 +99,16 @@ export function fallbackJudgment(s,action) {
         if(outcome==='partial'&&clears)narrative=['重ねた工夫で仕掛けが動き、石の門がゆっくり開いた。','確かめた手がかりがつながり、洞窟を通れる道筋が見えた。','きみの気持ちが伝わり、精霊が森のしるしをきみの手にのせた。'][s.stage];
         return {outcome,toolUse:'きみは'+toolUse,narrative,itemEffect,newName:''};
     };
+    if(v===CUSTOM_VERB)return result('failure',`${word}で${target}に「${String(action.idea||'').trim()}」を試した。`,'使い方を確かめきれず、道はまだ開かない。道具は手元に残った。');
     if(action.target==='vines'&&v==='切る'&&/はさみ|ハサミ|鋏|ナイフ|カッター|剪刀/.test(word))return result('success',`${word}の刃で${target}を一本ずつ切り、門の取っ手から取りのぞいた。`,'ぱちん。つるが落ち、きみが取っ手を回すと石の門が開いた。');
     if(action.target==='vines'&&['動かす','重りにする'].includes(v)&&/ダンベル|おもり|重り|哑铃/.test(word))return result('partial',`${word}を重りにして${target}を引っぱり、石碑にかかる部分をずらした。`,'ぎしり。つるがずれ、石碑の文字が現れた。門はまだ動かない。');
     if(action.target==='gate'&&['開ける','押す'].includes(v)&&/ダンベル|おもり|重り|哑铃/.test(word))return result('partial',`${word}を${target}に押し当て、重さをかけて動かそうとした。`,'石がこすれ、門のすき間から風が吹いた。通るにはまだ狭い。');
     if(action.target==='tablet'&&['調べる','なぞる'].includes(v)&&/ペン|鉛筆|筆/.test(word))return result('partial',`${word}の先で${target}の溝をたどり、かすれた文字を確かめた。`,'ほこりが落ち、文字が現れた。門の取っ手にも、同じ印がある。');
     if(action.target==='tablet'&&v==='書く'&&/ペン|鉛筆|筆/.test(word))return result('partial',`${word}で${target}のかすれた文字をなぞって書き、形を確かめた。`,'線がつながり、門にも刻まれた古い印の形が見えてきた。');
+    if(action.target==='tablet'&&v==='こする'&&/ハンカチ|タオル|布/.test(word))return result('partial',`${word}で${target}のほこりをぬぐい、かすれた溝を確かめた。`,'ほこりの下に古い印が現れた。門の取っ手にも、同じ形がある。');
+    if(action.target==='tablet'&&v==='たたく'&&candidateVerbs(item,{id:'tablet'}).includes(v))return result('partial',`${word}を${target}に軽く当て、響きの違いを聞いた。`,'一角だけ、こん、と音が変わった。門と同じ印の下に、継ぎ目が見える。');
+    if(action.target==='vines'&&v==='結ぶ'&&/ロープ|ひも|紐|ハンカチ/.test(word))return result('partial',`${word}を${target}に結び、石碑の前から引き寄せた。`,'つるが少しずれ、石碑の印が見えてきた。門の取っ手には、まだつるが残る。');
+    if(action.target==='memory'&&v==='伝える')return result('success',`${word}を手に${target}を振り返り、旅で工夫したことを精霊に伝えた。`,'精霊はきみの話にうなずき、森のしるしを差し出した。');
     if(/書く|伝える/.test(v)&&/ペン|鉛筆|筆/.test(word))return result(s.stage===2?'success':'partial',`${word}で${target}についての気持ちを文字にして伝えた。`,s.stage===2?'精霊は言葉を読み、うなずくと、きみへ森のしるしを差し出した。':'書き留めた形が、仕掛けの印と重なった。門は、まだ動かない。');
     if(v==='照らす'&&/ライト|懐中電灯|スマホ|スマートフォン/.test(word))return result(action.target==='darkness'?'success':'partial',`${word}の光を${target}に向け、見えなかったところを照らした。`,action.target==='darkness'?'光が岩肌をすべり、魔物の横を通る安全な道が見えた。':'光の先に、今まで見えなかった細かな形が浮かんだ。');
     if(v==='渡す'&&['monster','spirit'].includes(action.target)&&/パン|コーラ|水|お茶|花|菓子/.test(word))return result('success',`${word}を${target}にそっと差し出し、受け取ってもらった。`,action.target==='monster'?'魔物は表情をゆるめ、大きな体をずらして道をあけた。':'精霊は贈りものにほほえみ、きみへ森のしるしを差し出した。','consume');

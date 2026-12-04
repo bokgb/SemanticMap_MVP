@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {chromium} from '@playwright/test';
-import {SAVE_KEY,SCENES,SAMPLES,freshState,restoreState,addItem,enterStage,applyJudgment,assist,validateJudgment,fallbackJudgment} from '../exhibition-core.js';
+import {SAVE_KEY,SCENES,LEGACY_SAMPLES as SAMPLES,freshState,restoreState,addItem,enterStage,applyJudgment,assist,validateJudgment,fallbackJudgment} from '../exhibition-core.js';
 
 const base=process.env.TEST_ORIGIN||'http://127.0.0.1:8000';
 const out='work/exhibition-adventure';await fs.mkdir(out,{recursive:true});
@@ -94,16 +94,16 @@ try{
     apiMode='photo';await page.locator('#camera-file').setInputFiles('assets/sample-photos/pen.jpg');await page.locator('[data-action="store"]').waitFor();
     assert.equal(lastRequest.contents[0].parts[1].inline_data.mime_type,'image/jpeg');assert.ok(lastRequest.contents[0].parts[1].inline_data.data.length<500000);
     await page.screenshot({path:out+'/02-photo-transfer.png',fullPage:true});await click('store');assert.equal((await save()).shots,2);
-    await addSample(1);await addSample(2);assert.equal((await save()).prepared,3);assert.equal((await save()).shots,0);
+    await addSample(4);await addSample(5);assert.equal((await save()).prepared,3);assert.equal((await save()).shots,0);
     await page.reload();await page.locator('[data-action="depart"]').waitFor();assert.equal((await save()).bag.length,3);
     await click('depart');assert.equal((await save()).shots,1);await choose('tablet','調べる');apiMode='failure';await click('judge');await page.locator('#overlay[open][data-outcome="failure"]').waitFor();assert.equal((await save()).cleared[0],false);assert.equal((await save()).bag.length,3);await click('close');
     apiMode='partial';await click('judge');await page.locator('#overlay[open][data-outcome="partial"]').waitFor();assert.equal((await save()).progress[0],1);await click('close');assert.ok(await page.locator('[data-action="assist"]').isVisible());
     await page.screenshot({path:out+'/03-ruins-partial.png',fullPage:true});
     await click('judge');await page.locator('#overlay[open][data-outcome="partial"]').waitFor();await click('close');assert.ok((await save()).cleared[0]);await click('next');assert.equal((await save()).shots,2);
-    await choose('monster','渡す');await click('rechoose');await addSample(3);assert.equal(await page.locator('[data-action="judge"]').isEnabled(),false);await click('rechoose');await addSample(4);assert.equal((await save()).bag.length,5);assert.equal((await save()).shots,0);
+    await choose('monster','渡す');await click('rechoose');await addSample(1);assert.equal(await page.locator('[data-action="judge"]').isEnabled(),false);await click('rechoose');await addSample(2);assert.equal((await save()).bag.length,5);assert.equal((await save()).shots,0);
     await choose('monster','渡す',1);apiMode='success';await click('judge');await page.locator('#overlay[open][data-outcome="success"]').waitFor();await click('close');await click('next');assert.equal((await save()).shots,1);
-    await choose('memory','書く');await click('rechoose');await openSamples();await page.locator('[data-action="sample"][data-index="0"]').click();await page.getByText('バッグがいっぱいです。入れ替える道具を選んでね。').waitFor();await click('close');assert.equal((await save()).shots,1);
-    await openSamples();await page.locator('[data-action="sample"][data-index="0"]').click();await page.locator('[data-action="replace"]').first().click();assert.equal((await save()).shots,0);assert.equal((await save()).bag.length,5);
+    await choose('memory','書く');await click('rechoose');await openSamples();await page.locator('[data-action="sample"][data-index="3"]').click();await page.getByText('バッグがいっぱいです。入れ替える道具を選んでね。').waitFor();await click('close');assert.equal((await save()).shots,1);
+    await openSamples();await page.locator('[data-action="sample"][data-index="3"]').click();await page.locator('[data-action="replace"]').first().click();assert.equal((await save()).shots,0);assert.equal((await save()).bag.length,5);
     await choose('memory','書く');await within();await page.screenshot({path:out+'/04-altar-action.png',fullPage:true});
     apiMode='bad';await click('judge');await page.locator('#overlay[open][data-outcome="success"]').waitFor();assert.equal((await save()).log.at(-1).source,'fallback');await click('close');await click('next');await click('write');
     await page.locator('#letter-message').fill('パンを渡したら友だちになれて、楽しかった！');await page.reload();await page.locator('#letter-message').waitFor();assert.ok((await page.locator('#letter-message').inputValue()).includes('友だち'));

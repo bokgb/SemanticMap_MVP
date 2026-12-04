@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {chromium,webkit} from '@playwright/test';
-import {SAVE_KEY,SCENES,SAMPLES,freshState} from '../exhibition-core.js';
+import {SAVE_KEY,SCENES,SAMPLES,LEGACY_SAMPLES,freshState} from '../exhibition-core.js';
 const base=process.env.TEST_ORIGIN||'http://127.0.0.1:8000',output=process.env.TEST_OUTPUT||'work/exhibition-story';await fs.mkdir(output,{recursive:true});
 const engine=process.env.TEST_BROWSER==='webkit'?webkit:chromium;
 const report={browser:engine.name(),playerOpening:[],scenes:[],results:[],errors:[],realAI:false},browser=await engine.launch(process.env.TEST_WEBKIT_EXECUTABLE?{executablePath:process.env.TEST_WEBKIT_EXECUTABLE}:{});
@@ -99,7 +99,7 @@ try{
             await page.locator('#overlay-body').evaluate(e=>e.scrollTop=e.scrollHeight);await controls();await close();assert.equal(requests,before,'Rereading must not call AI');assert.equal(await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY),saved);
             if(stage===0&&width===390){
                 await page.locator('[data-action="photo-help"]').click();await page.locator('#overlay [data-action="samples"]').click();await page.locator('[data-action="sample"][data-index="3"]').click();await page.locator('[data-action="store"]').click();
-                const collected=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),SAVE_KEY);assert.equal(collected.shots,0);assert.equal(collected.bag.length,4);assert.equal(collected.bag.at(-1).word,'葉っぱ');
+                const collected=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),SAVE_KEY);assert.equal(collected.shots,0);assert.equal(collected.bag.length,4);assert.equal(collected.bag.at(-1).word,SAMPLES[3].word);
                 await page.locator('[data-action="photo-help"]').click();assert.ok(await page.locator('#overlay [data-action="camera"]').isDisabled());await close();
             }
             await page.reload();assert.equal(await page.locator('#overlay[open]').count(),0,'Reload preserves progress without forcing the arrival again');
@@ -128,17 +128,17 @@ try{
     }
     await page.emulateMedia({reducedMotion:'reduce'});await page.setViewportSize({width:390,height:667});
     for(const shots of [1,0]){
-        await seed({...freshState(),phase:'play',stage:0,prepared:3,shots,bag:[{...SAMPLES[1],id:'bread',sample:true},{...SAMPLES[0],id:'pen',sample:true}]});
+        await seed({...freshState(),phase:'play',stage:0,prepared:3,shots,bag:[{...LEGACY_SAMPLES[1],id:'bread',sample:true},{...LEGACY_SAMPLES[0],id:'pen',sample:true}]});
         assert.equal(await page.locator('.photo-nudge').count(),0);
         await page.locator('[data-action="target"][data-id="vines"]').click();assert.equal(await page.locator('.photo-nudge').count(),0);
-        await page.locator('[data-action="item"][data-id="bread"]').click();assert.equal(await page.locator('[data-action="verb"]').count(),0);assert.equal(await page.locator('.photo-nudge').count(),shots?1:0,'No matching action prompts a photo only if credit remains');
+        await page.locator('[data-action="item"][data-id="bread"]').click();assert.equal(await page.locator('[data-action="verb"]').count(),0);assert.equal(await page.locator('.photo-nudge').count(),0,'No shortcut invites another use before another photo');assert.ok(await page.locator('[data-action="custom"]').isVisible());
         await page.screenshot({path:output+'/unmatched-'+shots+'.png'});
         assert.ok(await page.locator('.help-row').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight));
         await page.locator('.tool-actions [data-action="rechoose"]').click();await page.locator('[data-action="target"][data-id="tablet"]').click();await page.locator('[data-action="item"][data-id="pen"]').click();
         assert.ok(await page.locator('[data-action="verb"]').count());assert.equal(await page.locator('.photo-nudge').count(),0,'A different usable plan hides the prompt');
         assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).shots,SAVE_KEY),shots);
     }
-    report.contextualPhotoHint={freshArrival:false,failure:true,unmatchedTool:true,partial:false,success:false,noCredit:false,cancelPreservesState:true};
+    report.contextualPhotoHint={freshArrival:false,failure:true,unmatchedTool:false,partial:false,success:false,noCredit:false,cancelPreservesState:true};
     assert.deepEqual(report.errors,[]);report.passed=true;
 }catch(error){report.passed=false;report.failure=error.message;process.exitCode=1;}
 finally{await browser.close();await fs.writeFile(output+'/report.json',JSON.stringify(report,null,2));}

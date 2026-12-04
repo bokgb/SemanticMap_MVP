@@ -25,7 +25,7 @@ try{
     await page.locator('#overlay-title').filter({hasText:/道具、みつけた。|写真を届けられなかったよ/}).waitFor({timeout:25000});
     if(!await page.locator('[data-action="store"]').isVisible())throw Error('Real photo recognition did not return a valid item before timeout');
     await click('store');report.recognized=(await save()).bag[0].word;
-    for(const index of [1,2]){await click('samples');await page.locator(`[data-action="sample"][data-index="${index}"]`).click();await click('store');}
+    for(const index of [4,5]){await click('samples');await page.locator(`[data-action="sample"][data-index="${index}"]`).click();await click('store');}
     await click('depart');
     for(const [stage,target,verb,index] of [[0,'tablet','調べる',0],[1,'monster','渡す',1],[2,'spirit','渡す',-1]]){
         if(await page.locator('[data-action="journey-continue"]').count()){await page.screenshot({path:output+`/live-journey-${stage+1}.png`});await click('journey-continue');}
