@@ -1,6 +1,7 @@
+import {createSceneCamera} from './exhibition-camera.js?v=walk23';
 import {createCampAmbience} from './exhibition-ambience.js?v=camp21';
 import {SAVE_KEY,SCENES,SAMPLES,LEGACY_SAMPLES,freshState,restoreState,addItem,enterStage,validateJudgment,applyJudgment,assist,fallbackJudgment,fallbackReply} from './exhibition-core.js?v=freedom22';
-import {worldArt} from './exhibition-world.js?v=sentence17';
+import {worldArt} from './exhibition-world.js?v=walk23';
 import {ACTION_CACHE_KEY,ACTION_GUIDANCE,ACTION_VERBS,CUSTOM_VERB,validCustomIdea,availableActions,actionCacheKey,sceneActionSchema,candidateVerbs,validateActions} from './exhibition-actions.js?v=freedom22';
 
 const $=s=>document.querySelector(s),root=$('#adventure'),dialog=$('#overlay');
@@ -17,6 +18,7 @@ const audio=window.SemanticMap.audio;
 audio.init();
 const ambience=createCampAmbience();
 const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+const camera=createSceneCamera(root,reducedMotion);
 const textSegments=typeof Intl.Segmenter==='function'?new Intl.Segmenter('ja',{granularity:'grapheme'}):null;
 let typing=null,typingTimer;
 function finishTyping(){
@@ -109,6 +111,10 @@ function render(){
     const scene=SCENES[state.stage];
     document.body.dataset.phase=state.phase;root.className='view-'+state.phase;
     const panel=$('.camp-intro');
+    const cover=$('.game-cover');
+    if(state.phase==='intro'&&Number.isInteger(state.openingStep)&&cover&&!panel){
+        cover.querySelector('.cover-title')?.remove();cover.querySelector('.cover-start')?.remove();$('.inline-notice')?.remove();cover.classList.add('with-opening');cover.insertAdjacentHTML('beforeend',openingMarkup());audio.updateButton();refreshTyping();syncAmbience();return;
+    }
     if(state.phase==='intro'&&Number.isInteger(state.openingStep)&&panel){
         if(panel.dataset.beat!==String(state.openingStep)){
             stopTyping();const beat=openingBeats[state.openingStep];panel.dataset.beat=state.openingStep;
@@ -290,29 +296,29 @@ async function receive(){
     catch{if(token+1!==sequence)return;reply=fallbackReply(state);source='fallback';}
     if(token+1!==sequence)return;busy=false;document.body.classList.remove('is-resolving');dialog.close();state.reply=reply;state.replySource=source;state.replyAuthor='spirit';state.phase='reply';update();focusMain();audio.play('complete');
 }
-function reset(){stopTyping();cancelRequest();cancelActions();stopPreparation();actionCache.clear();pending=null;lastUsedItem=null;journey=null;dialog.close();state=freshState();selection={target:'',verb:'',itemId:''};notice='';try{localStorage.removeItem(SAVE_KEY);localStorage.removeItem(ACTION_CACHE_KEY);}catch{}render();focusMain();audio.resetDialogue();}
-function finishOpening(){state.openingStep=null;state.openingLine=0;state.phase='prep';notice='';update();focusMain();}
+function reset(){camera.cancel();stopTyping();cancelRequest();cancelActions();stopPreparation();actionCache.clear();pending=null;lastUsedItem=null;journey=null;dialog.close();state=freshState();selection={target:'',verb:'',itemId:''};notice='';try{localStorage.removeItem(SAVE_KEY);localStorage.removeItem(ACTION_CACHE_KEY);}catch{}render();focusMain();audio.resetDialogue();}
+function finishOpening(){camera.cancel();state.openingStep=null;state.openingLine=0;state.phase='prep';notice='';update();focusMain();}
 document.addEventListener('click',event=>{
     const text=event.target.closest('[data-typewriter]');if(text&&typing?.scope.contains(text)&&!typing.done){finishTyping();return;}
     const control=event.target.closest('[data-action]');if(!control||control.disabled)return;
     const action=control.dataset.action;
     if(action==='sound'){audio.toggle();ambience.toggle();return;}
-    if(action==='reset'){open('新しい冒険をはじめる？','<p>この展示版の写真・冒険・手紙をリセットします。次の人に渡すときに使ってね。</p>',button('confirm-reset','リセットして、新しく始める')+button('close','今の冒険に戻る','text'));return;}
+    if(action==='reset'){camera.cancel();open('新しい冒険をはじめる？','<p>この展示版の写真・冒険・手紙をリセットします。次の人に渡すときに使ってね。</p>',button('confirm-reset','リセットして、新しく始める')+button('close','今の冒険に戻る','text'));return;}
     if(action==='confirm-reset'){reset();return;}
     if(action==='close'){close();return;}
-    if(busy)return;
+    if(busy||camera.busy)return;
     switch(action){
-        case 'start':if(state.phase==='intro'){state.openingStep=0;state.openingLine=0;notice='';update();focusMain();}break;
+        case 'start':if(state.phase==='intro'){state.openingStep=0;state.openingLine=0;notice='';update();focusMain();camera.wake();}break;
         case 'opening-advance':case 'opening-next':if(state.phase==='intro'&&Number.isInteger(state.openingStep)){if(typing&&!typing.done){finishTyping();break;}if(state.openingStep<openingBeats.length-1){state.openingStep++;state.openingLine=0;update();focusMain();}else finishOpening();}break;
-        case 'opening-back':if(state.phase==='intro'){if(state.openingStep>0)state.openingStep--;else state.openingStep=null;state.openingLine=0;update();focusMain();}break;
+        case 'opening-back':if(state.phase==='intro'){camera.cancel();if(state.openingStep>0)state.openingStep--;else state.openingStep=null;state.openingLine=0;update();focusMain();}break;
         case 'opening-skip':if(state.phase==='intro'&&Number.isInteger(state.openingStep))finishOpening();break;
         case 'camera':case 'album':if(canCapture()){if(dialog.open)close();if(journey){journey=null;render();}$(action==='album'?'#album-file':'#camera-file').click();}break;
         case 'samples':if(canCapture()&&journey){journey=null;render();}samples();break;
         case 'sample':{if(!canCapture())break;const s=SAMPLES[Number(control.dataset.index)];if(s){review({...s,traits:[...s.traits],id:uid(),sample:true});warmActions();}break;}
         case 'store':store();break;
         case 'replace':store(control.dataset.id);break;
-        case 'depart':case 'next':{const from=state.stage;if(enterStage(state)){cancelActions();lastUsedItem=null;selection={target:'',verb:'',itemId:''};journey=state.phase==='play'&&from>=0?beginJourney(from):null;notice='';update();warmActions();if(state.phase!=='play')stopPreparation();focusMain();if(from>=0)audio.play('complete');}break;}
-        case 'journey-continue':journey=null;render();focusMain();break;
+        case 'depart':case 'next':{const from=state.stage;if(state.phase==='prep'&&state.prepared===3||state.phase==='play'&&state.cleared[from])camera.travel(()=>{if(enterStage(state)){cancelActions();lastUsedItem=null;selection={target:'',verb:'',itemId:''};journey=state.phase==='play'&&from>=0?beginJourney(from):null;notice='';update();warmActions();if(state.phase!=='play')stopPreparation();focusMain();if(from>=0)audio.play('complete');}},{origin:from<0?'50% 34%':from===0?'49% 45%':'51% 40%'});break;}
+        case 'journey-continue':camera.reframe(()=>{journey=null;render();focusMain();});break;
         case 'photo-help':photoHelp();break;
         case 'target':if(state.phase==='play'){cancelActions();selection.target=control.dataset.id;selection.verb='';selection.itemId='';notice='';render();}break;
         case 'custom':selection.verb=CUSTOM_VERB;selection.idea='';render();$('#custom-idea')?.focus({preventScroll:true});break;

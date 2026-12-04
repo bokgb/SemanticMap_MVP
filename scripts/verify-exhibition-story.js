@@ -24,7 +24,7 @@ try{
         assert.ok((await page.locator('.cover-title h1').innerText()).includes('きみ'));assert.equal(await page.locator('.cover-poco, .cover-photos, .viewfinder, .game-cover img').count(),0);
         assert.ok(await page.locator('.cover-start>.primary').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight));await page.screenshot({path:`${output}/player-cover-${width}.png`});
         const camp=await page.locator('.game-cover>.world-svg').evaluate(e=>({art:e.outerHTML,rect:JSON.stringify(e.getBoundingClientRect())}));
-        await page.locator('[data-action="start"]').click();assert.equal(await page.locator('.camp-intro .narrator-label').innerText(),'語り手');
+        await page.evaluate(()=>window.firstCampNode=document.querySelector('.camp-art'));await page.locator('[data-action="start"]').click();assert.equal(await page.locator('.camp-intro .narrator-label').innerText(),'語り手');assert.ok(await page.evaluate(()=>window.firstCampNode===document.querySelector('.camp-art')),'Opening keeps the cover camp mounted');
         assert.equal(await page.locator('[class*="poco"], .world-companion, [data-id="poco"]').count(),0);assert.ok(!/ポコ|Poco/.test(await page.locator('body').innerText()));
         assert.deepEqual(await page.locator('.game-cover>.world-svg').evaluate(e=>({art:e.outerHTML,rect:JSON.stringify(e.getBoundingClientRect())})),camp,'Starting must leave the camp and camera unchanged');
         await page.screenshot({path:`${output}/solo-opening-${width}.png`});
@@ -139,6 +139,10 @@ try{
         assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).shots,SAVE_KEY),shots);
     }
     report.contextualPhotoHint={freshArrival:false,failure:true,unmatchedTool:false,partial:false,success:false,noCredit:false,cancelPreservesState:true};
+    await page.emulateMedia({reducedMotion:'no-preference'});await page.setViewportSize({width:390,height:667});
+    await seed({...freshState(),phase:'prep',prepared:3,shots:0,bag:items()});await page.evaluate(()=>{const next=document.querySelector('[data-action="depart"]');next.click();next.click();});assert.equal(await page.locator('#adventure').getAttribute('data-camera'),'leaving');assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).shots,SAVE_KEY),0);
+    await page.waitForFunction(()=>!document.querySelector('#adventure').dataset.camera&&!document.querySelector('#adventure').inert);const arrived=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),SAVE_KEY);assert.equal(arrived.stage,0);assert.equal(arrived.shots,1);assert.equal(await page.locator('.camera-transition').count(),0);
+    await page.emulateMedia({reducedMotion:'reduce'});await seed({...freshState(),phase:'prep',prepared:3,shots:0,bag:items()});await page.locator('[data-action="depart"]').click();assert.equal(await page.locator('.camera-transition').count(),0);assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).shots,SAVE_KEY),1);report.camera={sameCampDOM:true,animatedEntry:true,rapidClicksCommitOnce:true,reducedMotionInstant:true,cleanup:true};
     assert.deepEqual(report.errors,[]);report.passed=true;
 }catch(error){report.passed=false;report.failure=error.message;process.exitCode=1;}
 finally{await browser.close();await fs.writeFile(output+'/report.json',JSON.stringify(report,null,2));}
