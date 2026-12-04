@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {chromium} from '@playwright/test';
-import {SAVE_KEY,SCENES,LEGACY_SAMPLES as SAMPLES,freshState,restoreState,addItem,enterStage,applyJudgment,assist,validateJudgment,fallbackJudgment,takeStoryChoice} from '../exhibition-core.js';
+import {SAVE_KEY,SCENES,LEGACY_SAMPLES as SAMPLES,freshState,restoreState,addItem,enterStage,applyJudgment,validateJudgment,fallbackJudgment,takeStoryChoice} from '../exhibition-core.js';
 
 const base=process.env.TEST_ORIGIN||'http://127.0.0.1:8000';
 const out='work/exhibition-adventure';await fs.mkdir(out,{recursive:true});
@@ -17,16 +17,16 @@ const play=()=>{const s=prep();assert.ok(enterStage(s));return s;};
     assert.equal(applyJudgment(s,{target:'gate',verb:'渡す',itemId:s.bag[0].id},judgment(),'ai'),false);
     const a={target:'gate',verb:'調べる',itemId:s.bag[0].id};
     assert.ok(applyJudgment(s,a,judgment('failure','consume'),'ai'));assert.equal(s.bag.length,3);assert.equal(s.progress[0],0);
-    assert.equal(assist(s),false);
+    assert.equal(enterStage(s),false);
     assert.ok(applyJudgment(s,a,judgment('partial'),'ai'));assert.equal(s.progress[0],0);assert.equal(s.cleared[0],false);
-    assert.ok(assist(s));assert.ok(enterStage(s));assert.equal(s.shots,2);
+    assert.equal(enterStage(s),false);assert.ok(applyJudgment(s,{target:'tablet',verb:'調べる',itemId:s.bag[0].id},judgment('partial'),'ai'));assert.ok(takeStoryChoice(s,'ruin-mechanism'));assert.ok(enterStage(s));assert.equal(s.shots,2);
     assert.ok(addItem(s,item(3)));assert.ok(addItem(s,item(4)));assert.equal(s.bag.length,5);assert.equal(s.shots,0);
     assert.ok(applyJudgment(s,{target:'monster',verb:'渡す',itemId:s.bag[0].id},judgment(),'ai'));assert.ok(takeStoryChoice(s,'ask-guardian'));assert.ok(enterStage(s));assert.equal(s.shots,1);
     const rejected=item();assert.equal(addItem(s,rejected),false);assert.equal(s.shots,1);assert.equal(s.bag.length,5);
     const replacement=item();assert.ok(addItem(s,replacement,s.bag[0].id));assert.equal(s.shots,0);assert.equal(s.bag.length,5);
     assert.ok(applyJudgment(s,{target:'spirit',verb:'渡す',itemId:replacement.id},judgment('partial','transform','空の容器'),'ai'));
     assert.equal(s.bag[0].word,'空の容器');
-    assert.ok(applyJudgment(s,{target:'spirit',verb:'渡す',itemId:replacement.id},judgment('partial','consume'),'ai'));assert.equal(s.bag.length,4);assert.equal(s.cleared[2],false);assert.ok(assist(s));
+    assert.ok(applyJudgment(s,{target:'spirit',verb:'渡す',itemId:replacement.id},judgment('partial','consume'),'ai'));assert.equal(s.bag.length,4);assert.equal(s.cleared[2],false);assert.equal(enterStage(s),false);assert.ok(applyJudgment(s,{target:'altar',verb:'工夫する',idea:'容器で風よけを支える',itemId:s.bag.at(-1).id},{...judgment('success'),worldChange:'wind-blocked',nextHook:'火種を灯につなごう。'},'ai'));assert.ok(takeStoryChoice(s,'connect-ember'));
     assert.ok(enterStage(s));assert.equal(s.phase,'journal');assert.ok(restoreState(JSON.stringify(s)));
     assert.equal(restoreState('{bad'),null);assert.equal(restoreState(JSON.stringify({...s,shots:-1})),null);
     assert.throws(()=>validateJudgment({...judgment(),outcome:'win'}));assert.throws(()=>validateJudgment(judgment('success','transform')));
@@ -44,7 +44,7 @@ const play=()=>{const s=prep();assert.ok(enterStage(s));return s;};
     const tracing=play(),writing={target:'tablet',verb:'書く',itemId:tracing.bag[0].id};
     const inscription=fallbackJudgment(tracing,writing);assert.equal(inscription.outcome,'partial');assert.ok(!inscription.narrative.includes('精霊'),'A tablet in the ruins must not invent the later spirit');assert.ok(inscription.narrative.length>0&&inscription.narrative.length<=85,'Fallback feedback stays short too');
     tracing.progress[0]=1;const combined=fallbackJudgment(tracing,writing);assert.ok(!combined.narrative.includes('石の門が開いた'));assert.ok(applyJudgment(tracing,writing,combined,'fallback'));assert.equal(tracing.cleared[0],false);assert.ok(takeStoryChoice(tracing,'ruin-mechanism'));assert.ok(tracing.cleared[0]);
-    reports.push('Rules passed: initial 3; +1 each stage; carried credits; 5 slots; atomic replacement; partial results do not auto-clear; failure keeps item; transform/consume; assist guard; save validation.');
+    reports.push('Rules passed: initial 3; +1 each stage; carried credits; 5 slots; atomic replacement; partial results do not auto-clear; failure keeps item; transform/consume; no skip after failures or exhausted photos; save validation.');
 }
 const browser=await chromium.launch();
 const response=r=>({status:200,contentType:'application/json',body:JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify(r)}]}}]})});
@@ -97,15 +97,15 @@ try{
     await addSample(4);await addSample(5);assert.equal((await save()).prepared,3);assert.equal((await save()).shots,0);
     await page.reload();await page.locator('[data-action="depart"]').waitFor();assert.equal((await save()).bag.length,3);
     await click('depart');assert.equal((await save()).shots,1);await choose('gate','調べる');apiMode='failure';await click('judge');await page.locator('#overlay[open][data-outcome="failure"]').waitFor();assert.equal((await save()).cleared[0],false);assert.equal((await save()).bag.length,3);await click('close');
-    apiMode='partial';await click('judge');await page.locator('#overlay[open][data-outcome="partial"]').waitFor();assert.equal((await save()).progress[0],0);await click('close');assert.ok(await page.locator('[data-action="assist"]').isVisible());
+    apiMode='partial';await click('judge');await page.locator('#overlay[open][data-outcome="partial"]').waitFor();assert.equal((await save()).progress[0],0);await click('close');assert.equal(await page.locator('[data-action="assist"]').count(),0);
     await page.screenshot({path:out+'/03-ruins-partial.png',fullPage:true});
-    await click('judge');await page.locator('#overlay[open][data-outcome="partial"]').waitFor();await click('close');assert.equal((await save()).cleared[0],false);await click('assist');await click('next');assert.equal((await save()).shots,2);
+    await click('judge');await page.locator('#overlay[open][data-outcome="partial"]').waitFor();await click('close');assert.equal((await save()).cleared[0],false);assert.equal(await page.locator('[data-action="assist"]').count(),0);await choose('tablet','調べる');await click('judge');await page.locator('#overlay[open][data-outcome="partial"]').waitFor();await page.locator('#overlay-footer [data-id="ruin-mechanism"]').click();await click('close');await click('next');assert.equal((await save()).shots,2);
     await choose('monster','渡す');await click('rechoose');await addSample(1);assert.equal(await page.locator('[data-action="judge"]').isEnabled(),false);await click('rechoose');await addSample(2);assert.equal((await save()).bag.length,5);assert.equal((await save()).shots,0);
     await choose('monster','渡す',1);apiMode='success';await click('judge');await page.locator('#overlay[open][data-outcome="success"]').waitFor();await page.locator('#overlay-footer [data-action="story-choice"][data-id="ask-guardian"]').click();await click('close');await click('next');assert.equal((await save()).shots,1);
     await choose('memory','書く');await click('rechoose');await openSamples();await page.locator('[data-action="sample"][data-index="3"]').click();await page.getByText('バッグがいっぱいです。入れ替える道具を選んでね。').waitFor();await click('close');assert.equal((await save()).shots,1);
     await openSamples();await page.locator('[data-action="sample"][data-index="3"]').click();await page.locator('[data-action="replace"]').first().click();assert.equal((await save()).shots,0);assert.equal((await save()).bag.length,5);
     await choose('memory','書く');await within();await page.screenshot({path:out+'/04-altar-action.png',fullPage:true});
-    apiMode='bad';await click('judge');await page.locator('#overlay[open][data-outcome="partial"]').waitFor();assert.equal((await save()).log.at(-1).source,'fallback');await click('close');await click('judge');await page.locator('#overlay[open][data-outcome="partial"]').waitFor();await click('close');await click('assist');await click('next');await click('write');
+    apiMode='bad';await click('judge');await page.locator('#overlay[open][data-outcome="partial"]').waitFor();assert.equal((await save()).log.at(-1).source,'fallback');await click('close');await click('judge');await page.locator('#overlay[open][data-outcome="partial"]').waitFor();await click('close');assert.equal((await save()).cleared[2],false);assert.equal(await page.locator('[data-action="assist"]').count(),0);await choose('altar','照らす',4);await click('judge');await page.locator('#overlay[open][data-outcome="success"]').waitFor();await page.locator('#overlay-footer [data-id="align-exit"]').click();await click('close');await click('next');await click('write');
     await page.locator('#letter-message').fill('パンを渡したら友だちになれて、楽しかった！');await page.reload();await page.locator('#letter-message').waitFor();assert.ok((await page.locator('#letter-message').inputValue()).includes('友だち'));
     await click('send');assert.equal((await save()).phase,'sent');await page.screenshot({path:out+'/05-sent-letter.png',fullPage:true});apiMode='reply';await click('receive');await page.locator('.received').waitFor();assert.equal((await save()).replySource,'ai');await within();
     await page.screenshot({path:out+'/06-reply-mobile.png',fullPage:true});await click('records');await page.locator('#overlay-body').evaluate(el=>el.scrollTop=el.scrollHeight);
@@ -114,7 +114,7 @@ try{
     // Cancellation cannot store a late result, and an actual timer expiry uses fallback.
     apiMode='slow';const before=await save();await click('judge');await page.locator('.transfer').waitFor();await click('close');await page.waitForTimeout(100);assert.deepEqual((await save()).log,before.log);
     await page.clock.install();await click('judge');await page.locator('.transfer').waitFor();await page.clock.fastForward(20500);await page.locator('#overlay[open][data-outcome="partial"]').waitFor();assert.equal((await save()).log.at(-1).source,'fallback');await click('close');await page.clock.resume();
-    const helpState=play(),helpAction={target:'gate',verb:'調べる',itemId:helpState.bag[0].id};applyJudgment(helpState,helpAction,judgment('failure'),'ai');applyJudgment(helpState,helpAction,judgment('failure'),'ai');await seed(helpState);await click('assist');assert.ok((await save()).cleared[0]);
+    const helpState=play(),helpAction={target:'gate',verb:'調べる',itemId:helpState.bag[0].id};applyJudgment(helpState,helpAction,judgment('failure'),'ai');applyJudgment(helpState,helpAction,judgment('failure'),'ai');await seed(helpState);assert.equal(await page.locator('[data-action="assist"]').count(),0);const unchanged=JSON.stringify(await save());await page.evaluate(()=>{const old=document.createElement('button');old.dataset.action='assist';document.body.append(old);old.click();old.remove();});assert.equal(JSON.stringify(await save()),unchanged,'A stale skip action cannot advance or alter the save');assert.equal((await save()).cleared[0],false);assert.equal(await page.locator('[data-action="next"]').count(),0);await seed({...helpState,bag:[],shots:0});assert.equal(await page.locator('[data-action="assist"]').count(),0,'Empty bag and no photos never enable a skip');assert.equal((await save()).cleared[0],false);await seed(helpState);await choose('tablet','調べる');apiMode='partial';await click('judge');await page.locator('#overlay[open][data-outcome="partial"]').waitFor();await page.locator('#overlay-footer [data-id="ruin-mechanism"]').click();await click('close');
     // Reset while a request is pending, then reload: no stale response or old photos.
     await click('next');await choose('monster','渡す');apiMode='slow';await click('judge');await page.locator('.transfer').waitFor();await page.locator('#overlay [data-action="close"]').first().click();await click('reset');await click('confirm-reset');assert.equal(await save(),null);
     assert.equal(await page.evaluate(()=>localStorage.getItem('kotoba-hunter-progress-v1')),'experiment-sentinel');assert.equal(await page.evaluate(()=>localStorage.getItem('research-sentinel')),'keep');assert.equal(await page.evaluate(()=>localStorage.getItem('kotoba-hunter-sound-v1')),'off');
@@ -153,7 +153,7 @@ try{
     // Quota/storage errors remain playable and are honestly labelled.
     await page.addInitScript(()=>{Storage.prototype.setItem=()=>{throw new DOMException('Quota exceeded','QuotaExceededError');};});await page.reload();await page.locator('h1').waitFor();await click('reset');await click('confirm-reset');await click('start');await click('opening-skip');await page.locator('#save-notice').waitFor();await addSample(0);
     assert.deepEqual(errors,[]);
-    reports.push('Browser passed: object → tool → verb, backtracking, changing verbs keeps the tool, newly photographed tool keeps the target and requires a verb; JPEG upload + structured request, recognition rejection without credit loss, sample setup, refresh, failure/partial/success, full bag cancel + replace, malformed AI fallback, letter/send/reply, modal scrolling, 320/390/768/1440 widths, request cancellation + timeout, assistance, reset isolation, unavailable real local API, storage quota recovery.');
+    reports.push('Browser passed: object → tool → verb, backtracking, changing verbs keeps the tool, newly photographed tool keeps the target and requires a verb; JPEG upload + structured request, recognition rejection without credit loss, sample setup, refresh, failure/partial/success, full bag cancel + replace, malformed AI fallback, letter/send/reply, modal scrolling, 320/390/768/1440 widths, request cancellation + timeout, removed skip action, reset isolation, unavailable real local API, storage quota recovery.');
     await context.close();
 }finally{await browser.close();}
 await fs.writeFile(out+'/report.json',JSON.stringify({at:new Date().toISOString(),reports,errors,realProviderVerified:false},null,2));

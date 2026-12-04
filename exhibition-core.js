@@ -110,11 +110,6 @@ export function takeStoryChoice(s,id){
     s.progress[stage]=s.cleared[stage]?2:episodeGoal(s).step;
     return choice;
 }
-export function assist(s,unmatched=false) {
-    if(s.phase!=='play'||s.cleared[s.stage]||s.attempts[s.stage]<2&&!(unmatched===true&&s.shots===0))return false;
-    s.cleared[s.stage]=true;s.progress[s.stage]=2;
-    s.log.push({stage:s.stage,word:'別の道',target:SCENES[s.stage].title,verb:'探す',sentence:'きみは足を止めて周囲を調べ、別の進み方を選んだ。',outcome:'assist',narrative:'周囲の小さな手がかりがつながり、きみは別の進み方を見つけた。'+SCENES[s.stage].done,source:'assist',effect:'keep'});return true;
-}
 // The fallback is deliberately small and visible; arbitrary objects still go to AI.
 export function fallbackJudgment(s,action) {
     const item=s.bag.find(i=>i.id===action.itemId),word=item?.word||'',v=action.verb;

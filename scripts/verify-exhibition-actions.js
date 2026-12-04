@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {SCENES,SAMPLES,LEGACY_SAMPLES,freshState,restoreState,applyJudgment,assist} from '../exhibition-core.js';
+import * as rules from '../exhibition-core.js';
+import {SCENES,SAMPLES,LEGACY_SAMPLES,freshState,restoreState,applyJudgment,enterStage} from '../exhibition-core.js';
 import {candidateVerbs,validateActions,fallbackActions,CUSTOM_VERB,validCustomIdea,availableActions} from '../exhibition-actions.js';
 
 const cases=[
@@ -26,7 +27,8 @@ assert.ok(applyJudgment(state,{target:'vines',itemId:'weight',verb:'重りにす
 assert.equal(applyJudgment(state,{target:'vines',itemId:'weight',verb:'照らす'},verdict,'ai'),false);
 assert.equal(state.progress[0],1);
 const stuck={...freshState(),phase:'play',stage:0,prepared:3,shots:1};
-assert.equal(assist(stuck,true),false);stuck.shots=0;assert.ok(assist(stuck,true));assert.equal(stuck.attempts[0],0);assert.equal(stuck.log.at(-1).outcome,'assist');
+assert.equal(rules.assist,undefined,'The old core skip function is removed');assert.equal(enterStage(stuck),false);stuck.shots=0;stuck.attempts[0]=3;assert.equal(enterStage(stuck),false);assert.equal(stuck.cleared[0],false);assert.equal(stuck.log.length,0);
+const legacy={...stuck,progress:[2,0,0],cleared:[true,false,false],log:[{stage:0,word:'別の道',target:SCENES[0].title,verb:'探す',sentence:'きみは別の道を選んだ。',narrative:'道が見つかった。',outcome:'assist',source:'assist',effect:'keep'}]};assert.ok(restoreState(JSON.stringify(legacy)),'Historical skip records remain readable without re-enabling the feature');
 
 // New kits add physically different routes while historical sample saves still restore.
 assert.deepEqual(SAMPLES.slice(0,3).map(i=>i.word),['ハサミ','ロープ','懐中電灯']);
