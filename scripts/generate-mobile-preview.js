@@ -4,7 +4,6 @@ import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium, devices } from '@playwright/test';
-import { SAVE_KEY as adventureKey, freshState as newAdventure, SAMPLES as adventureSamples } from '../exhibition-core.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
@@ -21,10 +20,7 @@ try {
 }catch {}
 
 const routes = [
-  { path: '/exhibition.html', title: '日语展出版 · 冒险开场', readySelector: '[data-action="start"]', adventurePreview:'intro' },
-  { path: '/exhibition.html', title: '日语展出版 · 营地中的冒险旁白', readySelector: '.camp-intro', adventurePreview:'opening' },
-  { path: '/exhibition.html', title: '日语展出版 · 初始3件道具', readySelector: '[data-action="depart"]', adventurePreview:'prep' },
-  { path: '/exhibition.html', title: '日语展出版 · 遗迹与行动组合', readySelector: '.scene-art', adventurePreview:'play' },
+  // The standalone photo adventure is checked separately, outside this gallery.
   { path: '/', title: '首次进入 · 拍照、音效与定位授权', readySelector: '#courier-dialog.before-play[open]', beforePlay:true, locationPermission:'prompt' },
   { path: '/?test=before-play&preview=research', title: '研究记录 · 自愿同意与隐私说明', readySelector: '#research-consent', researchNotice:true, locationPermission:'prompt' },
   { path: '/?test=before-play', title: '未授权定位 · 自动使用OIC校园中心', readySelector: '[data-location-state][data-state="fallback"]', locationPermission:'denied', locationHelp:true },
@@ -244,13 +240,6 @@ function openFile(filePath) {
 }
 async function captureRoute(context, route) {
   const page = await context.newPage();
-  if(route.adventurePreview){
-    const saved=newAdventure();saved.phase=route.adventurePreview==='opening'?'intro':route.adventurePreview;
-    if(route.adventurePreview==='opening')saved.openingStep=2;
-    if(saved.phase!=='intro'){saved.prepared=3;saved.shots=saved.phase==='play'?1:0;saved.bag=adventureSamples.slice(0,3).map((s,i)=>({...s,id:'preview-item-'+i,sample:true}));}
-    if(saved.phase==='play')saved.stage=0;
-    await page.addInitScript(({key,saved})=>localStorage.setItem(key,JSON.stringify(saved)),{key:adventureKey,saved});
-  }
   await installOfflineLeafletStubs(page);
   if(route.nearbyCity)await page.route('**/test-location.local.json',request=>request.fulfill({status:200,contentType:'application/json',body:JSON.stringify(testLocation)}));
   if(route.locationPermission)await page.addInitScript(value=>{
@@ -266,12 +255,6 @@ async function captureRoute(context, route) {
   }
   await page.goto(`${baseURL}${route.path}`, { waitUntil: 'domcontentloaded' });
   await page.locator(route.readySelector).waitFor({ state: 'visible', timeout: 15000 });
-  if(route.adventurePreview==='opening')await page.locator('.camp-intro [data-typewriter]').click();
-  if(route.adventurePreview==='play'){
-    await page.locator('[data-action="target"][data-id="tablet"]').click();
-    await page.locator('[data-action="item"]').first().click();
-    await page.locator('[data-action="verb"]').first().click();
-  }
   if(route.weekExplore)await page.locator('[data-week="explore"]').click();
   if(route.freeLocate){await page.locator('[data-free="locate"]').click();await page.waitForFunction(()=>document.querySelector('.free-map-empty')===null);await page.locator('[data-free="list"]').first().click();await page.locator('[data-free="select"]').first().click();}
   if(route.bridgePreview){
