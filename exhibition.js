@@ -1,3 +1,4 @@
+import {createCampAmbience} from './exhibition-ambience.js?v=camp21';
 import {SAVE_KEY,SCENES,SAMPLES,freshState,restoreState,addItem,enterStage,validateJudgment,applyJudgment,assist,fallbackJudgment,fallbackReply} from './exhibition-core.js?v=sentence17';
 import {worldArt} from './exhibition-world.js?v=sentence17';
 import {ACTION_CACHE_KEY,ACTION_GUIDANCE,actionCacheKey,sceneActionSchema,candidateVerbs,validateActions,fallbackActions} from './exhibition-actions.js?v=solo14';
@@ -14,6 +15,7 @@ const uid=()=>globalThis.crypto?.randomUUID?.()||'exhibition-'+Date.now()+'-'+Ma
 const session=uid();
 const audio=window.SemanticMap.audio;
 audio.init();
+const ambience=createCampAmbience();
 const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
 const textSegments=typeof Intl.Segmenter==='function'?new Intl.Segmenter('ja',{granularity:'grapheme'}):null;
 let typing=null,typingTimer;
@@ -97,9 +99,11 @@ const openingBeats=[
     {title:'写真のちから',mood:'magic',line:'「写したものは、この森で道具になる。」\n精霊が守る「森のしるし」。\nそれが、森の出口を教えてくれる。',answer:'森の奥を見つめる'},
     {title:'出発のまえに',mood:'ready',line:'焚き火の先に、小道が続いている。\n困ったら、写真の道具を使おう。\n身近なものを3つ、持っていこう。',answer:'道具を選ぶ'}
 ];
+function campCues(){return '<div class="camp-cues" aria-hidden="true"><span class="camp-sfx sfx-wind">ヒュウ…</span><span class="camp-sfx sfx-fire">パチ…</span><div class="camp-camera-glow">'+icon('camera')+'</div><span class="camp-sfx sfx-magic">キラッ</span></div>';}
+function syncAmbience(){ambience.sync(state.phase==='prep'?'ready':state.phase==='intro'&&Number.isInteger(state.openingStep)?openingBeats[state.openingStep].mood:'');}
 function openingMarkup(){
     const beat=openingBeats[state.openingStep],answer=beat.answer;
-    return `<h1 class="sr-only">冒険のはじまり</h1>${button('opening-skip','準備へ','opening-skip')}<div class="camp-atmosphere mood-${beat.mood}" aria-hidden="true"><div class="camp-wind"><i></i><i></i><i></i></div><div class="camp-firelight"></div><div class="camp-embers"><i></i><i></i><i></i><i></i><i></i></div>${state.openingStep===0?'<div class="wake-lids"></div>':''}</div><section class="camp-intro" data-beat="${state.openingStep}" data-action="opening-advance" aria-label="語り手の話"><div class="camp-story-heading"><span class="narrator-label">語り手</span><small>${esc(beat.title)}</small></div><p class="opening-line" data-typewriter aria-live="polite" aria-atomic="true">${esc(beat.line).replace(/\n/g,'<br>')}</p><div class="camp-intro-controls">${button('opening-back',icon('back'),'icon-button','aria-label="前の話に戻る"')}<span class="story-progress" aria-label="${state.openingStep+1} / 4">${openingBeats.map((_,i)=>`<i class="${i===state.openingStep?'current':''}"></i>`).join('')}</span>${button('opening-next',esc(answer),'primary',`data-typing-next data-next-label="${esc(answer)}"`)}</div><span class="type-hint" aria-hidden="true">タップですぐ表示</span></section>`;
+    return `<h1 class="sr-only">冒険のはじまり</h1>${button('opening-skip','準備へ','opening-skip')}<div class="camp-atmosphere mood-${beat.mood}" aria-hidden="true"><div class="camp-wind"><i></i><i></i><i></i></div><div class="camp-firelight"></div><div class="camp-embers"><i></i><i></i><i></i><i></i><i></i></div>${campCues()}${state.openingStep===0?'<div class="wake-lids"></div>':''}</div><section class="camp-intro" data-beat="${state.openingStep}" data-action="opening-advance" aria-label="語り手の話"><div class="camp-story-heading"><span class="narrator-label">語り手</span><small>${esc(beat.title)}</small></div><p class="opening-line" data-typewriter aria-live="polite" aria-atomic="true">${esc(beat.line).replace(/\n/g,'<br>')}</p><div class="camp-intro-controls">${button('opening-back',icon('back'),'icon-button','aria-label="前の話に戻る"')}<span class="story-progress" aria-label="${state.openingStep+1} / 4">${openingBeats.map((_,i)=>`<i class="${i===state.openingStep?'current':''}"></i>`).join('')}</span>${button('opening-next',esc(answer),'primary',`data-typing-next data-next-label="${esc(answer)}"`)}</div><span class="type-hint" aria-hidden="true">タップですぐ表示</span></section>`;
 }
 function render(){
     const scene=SCENES[state.stage];
@@ -115,7 +119,7 @@ function render(){
             [...progress.children].forEach((dot,i)=>dot.classList.toggle('current',i===state.openingStep));
             const next=panel.querySelector('[data-typing-next]');next.dataset.nextLabel=beat.answer;next.textContent=beat.answer;
         }
-        audio.updateButton();refreshTyping();return;
+        audio.updateButton();refreshTyping();syncAmbience();return;
     }
     let html='';
     if(state.phase==='intro'){
@@ -139,7 +143,7 @@ function render(){
     }else if(state.phase==='reply'){
         html=`<section class="ending"><h1>${state.replyAuthor==='spirit'?'精霊からの手紙':'前の冒険の手紙'}</h1><article class="letter-paper received">${esc(state.reply).replace(/\n/g,'<br>')}</article>${state.replySource==='ai'?'':'<p class="fallback-label">冒険の記録から用意した返事です。</p>'}${button('records','冒険の記録','text')}${button('reset','もう一度あそぶ')}</section>`;
     }
-    root.innerHTML=html+(notice?`<p class="inline-notice" role="status">${esc(notice)}</p>`:'');audio.updateButton();refreshTyping();
+    root.innerHTML=html+(notice?`<p class="inline-notice" role="status">${esc(notice)}</p>`:'');audio.updateButton();refreshTyping();syncAmbience();
 }
 function logMarkup(stage){const logs=state.log.filter(l=>l.stage===stage);return logs.map(l=>`<article class="log-entry"><span class="outcome ${l.outcome}">${{success:'成功',partial:'部分成功',failure:'うまくいかなかった',assist:'別の道を発見'}[l.outcome]}</span><p>${esc(l.toolUse||l.sentence)}</p><small>${esc(l.narrative)}</small>${l.source==='fallback'?'<small class="fallback-label">通信の代わりに、予備のルールで判定</small>':''}</article>`).join('');}
 function memoryLine(){const words=[...new Set(state.log.filter(l=>l.outcome!=='assist').map(l=>l.word))].slice(0,5);return words.length?`${words.join('、')}。身近なものが、冒険の道具になったね。`:'きみは、3つの場所を冒険した。';}
@@ -291,7 +295,7 @@ document.addEventListener('click',event=>{
     const text=event.target.closest('[data-typewriter]');if(text&&typing?.scope.contains(text)&&!typing.done){finishTyping();return;}
     const control=event.target.closest('[data-action]');if(!control||control.disabled)return;
     const action=control.dataset.action;
-    if(action==='sound'){audio.toggle();return;}
+    if(action==='sound'){audio.toggle();ambience.toggle();return;}
     if(action==='reset'){open('新しい冒険をはじめる？','<p>この展示版の写真・冒険・手紙をリセットします。次の人に渡すときに使ってね。</p>',button('confirm-reset','リセットして、新しく始める')+button('close','今の冒険に戻る','text'));return;}
     if(action==='confirm-reset'){reset();return;}
     if(action==='close'){close();return;}

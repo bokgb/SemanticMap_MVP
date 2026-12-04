@@ -32,6 +32,10 @@ try{
         for(let step=0;step<4;step++){
             const current=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),SAVE_KEY);assert.equal(current.openingStep,step);assert.equal(current.shots,3);assert.equal(current.prepared,0);assert.equal(await page.locator('.opening-line br').count(),2);assert.ok((await page.locator('.opening-line').innerText()).length<=65,'Three brief sentences form one readable beat');
             assert.equal(await page.locator('.camp-intro').getAttribute('data-typing'),'false','Reduced motion shows the whole beat immediately');
+            assert.equal(await page.locator('.camp-cues[aria-hidden="true"]').count(),1);assert.equal(await page.locator('.camp-sfx').count(),3);
+            const cue=page.locator(step===0?'.sfx-wind':step===2?'.sfx-magic':'.sfx-fire');assert.ok(await cue.isVisible());assert.ok(await cue.evaluate(e=>{const r=e.getBoundingClientRect(),panel=document.querySelector('.camp-intro').getBoundingClientRect();return r.top>55&&r.bottom<panel.top&&r.left>=0&&r.right<=innerWidth;}),'Sound words stay in the scene above the dialogue');
+            assert.ok(await cue.evaluate(e=>e.getAnimations().length===0),'Reduced motion keeps sound words still');
+
             assert.equal(await page.locator('.wake-lids').count(),step===0?1:0,'The waking animation only belongs to the first beat');
             assert.deepEqual(await page.locator('.game-cover>.world-svg').evaluate(e=>({art:e.outerHTML,rect:JSON.stringify(e.getBoundingClientRect())})),camp);
             assert.ok(await page.evaluate(()=>{const fire=document.querySelector('.camp-fire').getBoundingClientRect(),tent=document.querySelector('.camp-tent').getBoundingClientRect(),panel=document.querySelector('.camp-intro').getBoundingClientRect();return fire.top>0&&fire.bottom<panel.top-5&&tent.bottom<panel.top-5&&panel.height<innerHeight*.4&&document.documentElement.scrollWidth<=innerWidth;}),'The larger dialogue leaves the entire campfire and tent visible');
