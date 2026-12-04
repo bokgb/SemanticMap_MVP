@@ -1,6 +1,7 @@
 // Exhibition rules are independent of the experiment and research stores.
-import {candidateVerbs,CUSTOM_VERB,validCustomIdea,isCompanion} from './exhibition-actions.js?v=companion28';
-import {storyEvent,storyOptions,storyEnding,STORY_TAGS,STORY_VISUALS,DISCOVERIES} from './exhibition-story.js?v=tablet26';
+import {candidateVerbs,CUSTOM_VERB,validCustomIdea,isCompanion} from './exhibition-actions.js?v=episodes29';
+import {storyEvent,storyOptions,storyEnding,STORY_TAGS,STORY_VISUALS,DISCOVERIES} from './exhibition-story.js?v=episodes29';
+import {WORLD_CHANGES,allowedWorldChanges,episodeGoal,episodeResult,isSceneExit} from './exhibition-episodes.js?v=episodes29';
 export const SAVE_KEY = 'semantic-map-adventure-exhibition-v01';
 export const SCENES = [
     {id:'ruins',title:'古びた遺跡',arrival:'門の奥から「だれか……」。石碑の上には「大きな音に注意」。',lead:'つるにおおわれた門の奥から、小さな声が聞こえる。風の音に混じって、「だれか」と。',
@@ -47,9 +48,10 @@ export function restoreState(raw) {
         if(!s||s.version!==1||!['intro','prep','play','journal','letter','sent','reply'].includes(s.phase)||!Number.isInteger(s.stage)||s.stage< -1||s.stage>2||!Number.isInteger(s.shots)||s.shots<0||s.shots>6||!Number.isInteger(s.prepared)||s.prepared<0||s.prepared>3||!Array.isArray(s.bag)||s.bag.length>5||!s.bag.every(validItem)||new Set(s.bag.map(i=>i.id)).size!==s.bag.length)return null;
         for(const key of ['attempts','progress','cleared'])if(!Array.isArray(s[key])||s[key].length!==3)return null;
         if(!s.attempts.every(n=>Number.isInteger(n)&&n>=0&&n<=50)||!s.progress.every(n=>Number.isInteger(n)&&n>=0&&n<=2)||!s.cleared.every(b=>typeof b==='boolean'))return null;
-        if(!Array.isArray(s.log)||s.log.length>153||s.log.some(l=>!l||!Number.isInteger(l.stage)||l.stage<0||l.stage>2||!['success','partial','failure','assist'].includes(l.outcome)||['sentence','narrative','word','target','verb','source','effect'].some(k=>typeof l[k]!=='string'||l[k].length>500)))return null;
+        if(!Array.isArray(s.log)||s.log.length>165||s.log.some(l=>!l||!Number.isInteger(l.stage)||l.stage<0||l.stage>2||!['success','partial','failure','assist'].includes(l.outcome)||['sentence','narrative','word','target','verb','source','effect'].some(k=>typeof l[k]!=='string'||l[k].length>500)))return null;
         if(s.log.some(l=>l.toolUse!==undefined&&(typeof l.toolUse!=='string'||l.toolUse.length>120)))return null;
         if(s.log.some(l=>l.kind!==undefined&&!['item','companion'].includes(l.kind)||l.departure!==undefined&&(typeof l.departure!=='string'||l.departure.length>100)||l.photo!==undefined&&!validPhotoSource(l.photo)))return null;
+        if(s.log.some(l=>l.worldChange!==undefined&&!WORLD_CHANGES.includes(l.worldChange)||l.nextHook!==undefined&&(typeof l.nextHook!=='string'||l.nextHook.length>100)))return null;
         if(s.discoveries!==undefined&&(!Array.isArray(s.discoveries)||s.discoveries.length>DISCOVERIES.length||s.discoveries.some(d=>!DISCOVERIES.includes(d))))return null;
         if(s.log.some(l=>l.storyTags!==undefined&&(!Array.isArray(l.storyTags)||l.storyTags.length>STORY_TAGS.length||l.storyTags.some(t=>!STORY_TAGS.includes(t)))||l.visual!==undefined&&!STORY_VISUALS.includes(l.visual)||l.consequence!==undefined&&(typeof l.consequence!=='string'||l.consequence.length>120)))return null;
         if(['letter','reply','replySource'].some(k=>typeof s[k]!=='string'||s[k].length>2000)||!Number.isFinite(s.startedAt))return null;
@@ -74,22 +76,24 @@ export function validateJudgment(r,context) {
     if(context&&(typeof r.toolUse!=='string'||!r.toolUse.trim()||r.toolUse.length>120||!r.toolUse.includes(context.word)||!r.toolUse.includes(context.target)))throw Error('Missing tool or target in action');
     if(context?.actor==='player'&&!r.toolUse.startsWith('きみは'))throw Error('The player must perform the photographed tool action');
     if(context?.kind==='companion'&&(typeof r.departure!=='string'||!r.departure.trim()||r.departure.length>100))throw Error('Missing companion departure');
+    if(context?.worldChanges&&(!context.worldChanges.includes(r.worldChange)||typeof r.nextHook!=='string'||r.nextHook.length>100||r.outcome==='failure'&&r.worldChange!=='none'))throw Error('Invalid world change or next beat');
     if(context&&/ダンベル|哑铃/.test(context.word)&&!/(光|反射)/.test((context.traits||[]).join(' '))&&/照ら|発光|光を出/.test(r.toolUse+' '+r.narrative))throw Error('The photographed weight is not a light source');
     return r;
 }
 export function applyJudgment(s,{target,verb,itemId,idea},r,source) {
     const scene=SCENES[s.stage],object=scene?.targets.find(t=>t.id===target),item=s.bag.find(i=>i.id===itemId);
     if(s.phase!=='play'||!item||!object||s.cleared[s.stage]||s.attempts[s.stage]>=50||!(candidateVerbs(item,object).includes(verb)||verb===CUSTOM_VERB&&validCustomIdea(idea)))return false;
-    validateJudgment(r);s.attempts[s.stage]++;
+    validateJudgment(r);
+    if(r.worldChange!==undefined&&!allowedWorldChanges(s,{target,verb,idea}).includes(r.worldChange))return false;
     if(s.stage===1&&target==='glow'&&['照らす','調べる'].includes(verb)&&r.outcome!=='failure')r={...r,outcome:'partial',itemEffect:'keep',newName:'',narrative:'ランタンの割れ目から、風が入っている。灯を守るには、このすき間をふさぐ必要がありそうだ。'};
-    if(s.stage===1&&target==='glow'&&verb==='包む'&&r.outcome!=='failure'&&/ハンカチ|タオル|布|cloth|towel/i.test(item.word+' '+item.traits.join(' ')))r={...r,itemEffect:'consume',newName:''};
-    const observingLantern=s.stage===1&&target==='glow'&&r.outcome==='partial'&&['照らす','調べる'].includes(verb);
-    s.progress[s.stage]=Math.min(observingLantern?1:2,s.progress[s.stage]+(r.outcome==='success'?2:r.outcome==='partial'?1:0));
-    s.cleared[s.stage]=s.progress[s.stage]>=2;
+    r=episodeResult(s,{target,verb,idea},r);s.attempts[s.stage]++;
+    if(s.stage===1&&target==='glow'&&verb==='包む'&&r.outcome!=='failure'&&/ハンカチ|タオル|布|cloth|towel/i.test(item.word+' '+item.traits.join(' ')))r={...r,itemEffect:r.worldChange==='lantern-sheltered'?'consume':'keep',newName:''};
+    s.cleared[s.stage]=isSceneExit(s.stage,r.worldChange);
     const companion=isCompanion(item),actionText=verb===CUSTOM_VERB?idea.trim():verb,sentence=companion?`きみは${item.word}に、${object.name}を「${actionText}」と頼んだ。`:`きみは${item.word}で、${object.name}に「${actionText}」を試した。`;
     const effect=companion?'consume':r.outcome==='failure'?'keep':r.itemEffect;
     const departure=typeof r.departure==='string'&&r.departure.trim()?r.departure.slice(0,100):`${item.word}は一度の手助けを終え、光の粒になって消えた。`;
-    s.log.push({stage:s.stage,word:item.word,target:object.name,verb:actionText,sentence,toolUse:typeof r.toolUse==='string'?r.toolUse.slice(0,120):'',outcome:r.outcome,narrative:r.narrative,source,effect,...(companion?{kind:'companion',departure,photo:item.photo}:{}),...storyEvent(s.stage,{target,verb,idea},item,r,s.cleared[s.stage])});
+    s.log.push({stage:s.stage,word:item.word,target:object.name,verb:actionText,sentence,toolUse:typeof r.toolUse==='string'?r.toolUse.slice(0,120):'',outcome:r.outcome,narrative:r.narrative,source,effect,worldChange:r.worldChange,nextHook:r.nextHook,...(companion?{kind:'companion',departure,photo:item.photo}:{}),...storyEvent(s.stage,{target,verb,idea},item,r,s.cleared[s.stage])});
+    s.progress[s.stage]=s.cleared[s.stage]?2:episodeGoal(s).step;
     if(s.log.at(-1).storyTags.includes('rune'))s.log.at(-1).narrative=s.log.at(-1).consequence;
     if(effect==='consume')s.bag=s.bag.filter(i=>i.id!==itemId);
     if(r.outcome!=='failure'&&!companion){
@@ -99,9 +103,10 @@ export function applyJudgment(s,{target,verb,itemId,idea},r,source) {
 }
 export function takeStoryChoice(s,id){
     const choice=storyOptions(s).find(c=>c.id===id);if(!choice)return null;
-    const stage=s.stage,tags=stage===1&&s.log.some(l=>l.stage===1&&l.visual==='shelter'&&l.outcome!=='failure')?['rescued']:[];
-    s.cleared[stage]=true;s.progress[stage]=2;
-    s.log.push({stage,word:choice.word,target:['石の門','魔物','祭壇'][stage],verb:choice.verb,sentence:choice.toolUse,toolUse:choice.toolUse,outcome:'success',narrative:choice.narrative,source:'story',effect:'keep',storyTags:tags,visual:choice.visual||'mend',consequence:stage===2?'ここまでの選択が、帰り道につながった。':''});
+    const stage=s.stage;s.cleared[stage]=isSceneExit(stage,choice.worldChange);
+    const tags=choice.worldChange==='enter-force'?['noise']:choice.worldChange==='escort-light'?['friend','rescued']:choice.worldChange==='leave-guardian'?['bypass']:[];
+    s.log.push({stage,word:choice.word,target:['石の門','魔物','祭壇'][stage],verb:choice.verb,sentence:choice.toolUse,toolUse:choice.toolUse,outcome:'success',narrative:choice.narrative,source:'story',effect:'keep',worldChange:choice.worldChange,nextHook:'',storyTags:tags,visual:choice.visual||'mend',consequence:''});
+    s.progress[stage]=s.cleared[stage]?2:episodeGoal(s).step;
     return choice;
 }
 export function assist(s,unmatched=false) {
@@ -114,9 +119,6 @@ export function fallbackJudgment(s,action) {
     const item=s.bag.find(i=>i.id===action.itemId),word=item?.word||'',v=action.verb;
     const target=SCENES[s.stage]?.targets.find(t=>t.id===action.target)?.name||'';
     const result=(outcome,toolUse,narrative,itemEffect='keep')=>{
-        const observing=s.stage===1&&action.target==='glow'&&['照らす','調べる'].includes(v);
-        const clears=outcome==='success'||outcome==='partial'&&s.progress[s.stage]>=1&&!observing;
-        if(outcome==='partial'&&clears)narrative=['重ねた工夫で仕掛けが動き、石の門がゆっくり開いた。','確かめた手がかりがつながり、洞窟を通れる道筋が見えた。','きみの気持ちが伝わり、精霊が森のしるしをきみの手にのせた。'][s.stage];
         return {outcome,toolUse:'きみは'+toolUse,narrative,itemEffect,newName:''};
     };
     if(isCompanion(item)){

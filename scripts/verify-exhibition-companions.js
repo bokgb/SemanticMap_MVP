@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {chromium,webkit} from '@playwright/test';
-import {SAVE_KEY,SCENES,SAMPLES,freshState,restoreState,validItem,applyJudgment,validateJudgment,fallbackJudgment,enterStage} from '../exhibition-core.js';
+import {SAVE_KEY,SCENES,SAMPLES,freshState,restoreState,validItem,applyJudgment,validateJudgment,fallbackJudgment,enterStage,takeStoryChoice} from '../exhibition-core.js';
 import {candidateVerbs,fallbackActions,actionCacheKey} from '../exhibition-actions.js';
 
 const live=process.argv.includes('--live'),base=process.env.TEST_ORIGIN||'http://127.0.0.1:8000',output='work/exhibition-companions';
@@ -17,7 +17,7 @@ for(const outcome of ['success','partial','failure']){
     assert.equal(s.bag.some(i=>i.id==='friend'),false);assert.equal(s.log[0].effect,'consume');
     assert.equal(s.log[0].kind,'companion');assert.equal(s.log[0].photo,photo);assert.ok(s.log[0].departure);
     assert.ok(restoreState(JSON.stringify(s)));assert.equal(applyJudgment(s,action,judgment(),'ai'),false);
-    if(outcome==='success'){assert.ok(enterStage(s));assert.equal(s.bag.some(i=>i.id==='friend'),false);}
+    if(outcome==='success'){assert.equal(s.cleared[0],false);assert.ok(takeStoryChoice(s,'turn-handle'));assert.ok(enterStage(s));assert.equal(s.bag.some(i=>i.id==='friend'),false);}
 }
 const ordinary=play({...SAMPLES[0],id:'scissors'});
 assert.ok(applyJudgment(ordinary,{target:'gate',verb:'調べる',itemId:'scissors'},judgment('failure'),'ai'));assert.equal(ordinary.bag.length,2);
@@ -57,11 +57,11 @@ for(const name of live?['chromium']:['chromium','webkit']){
             assert.ok(body.generationConfig.response_schema.required.includes('departure'));
             if(mode==='held'){held=route;heldResolve();return;}
             if(mode==='offline')return route.fulfill({status:503,body:'offline'});
-            return route.fulfill(response(judgment(mode)));
+            return route.fulfill(response({...judgment(mode),worldChange:mode==='failure'?'none':body.generationConfig.response_schema.properties.worldChange.enum.find(c=>c!=='none')||'none',nextHook:'門の開け方を選ぼう。'}));
         });
         const save=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),SAVE_KEY);
         const seed=async state=>{await page.evaluate(({key,state})=>localStorage.setItem(key,JSON.stringify(state)),{key:SAVE_KEY,state});await page.reload();};
-        const close=()=>page.locator('#overlay-footer [data-action="close"]').click();
+        const close=()=>page.locator('#overlay header [data-action="close"]').click();
         const choose=async id=>{await page.locator('[data-action="target"][data-id="gate"]').click();await page.locator(`[data-action="item"][data-id="${id}"]`).click();const support=page.locator('[data-verb="支える"]');await (live&&!await support.count()?page.locator('[data-action="verb"]').first():support).click();};
         await page.goto(base+'/exhibition.html');await seed({...play(),bag:[{...SAMPLES[3],id:'pen'}]});
         for(const type of live?['person','anime']:['person','anime','item']){
@@ -99,7 +99,7 @@ for(const name of live?['chromium']:['chromium','webkit']){
                 assert.ok(await page.locator('#overlay-footer').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight));
                 if(outcome==='partial')await page.screenshot({path:`${output}/${name}-result.png`});
                 await close();await page.reload();assert.ok(!(await save()).bag.some(i=>i.id==='friend'));
-                if(outcome==='success')assert.ok(await page.locator('.clear-message .used-tool-photo img').count(),'Consumed companion photo survives reload');
+                if(outcome==='success')assert.ok((await save()).log.at(-1).photo,'Consumed companion photo survives reload');
             }
             report.checks.push(`${name}: photo card labels; cancellation; all outcomes; offline; reload; mobile result controls`);
         }
