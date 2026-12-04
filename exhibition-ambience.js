@@ -1,4 +1,4 @@
-// Camp-only ambience. The original experiment keeps its existing audio engine.
+// Quiet scene ambience, unlocked by a player gesture. The experiment uses its own engine.
 export function createCampAmbience(){
     const AudioContext=window.AudioContext||window.webkitAudioContext;
     let context,noise,scene='',active=null,activated=false,timer;
@@ -27,6 +27,16 @@ export function createCampAmbience(){
             voice.connect(gain).connect(group.gain);track(group,voice,[gain]);voice.start(at);voice.stop(at+.57);
         });
     }
+    function sceneSound(group){
+        if(active!==group||!allowed())return;
+        if(group.scene==='cave'){
+            const at=context.currentTime,voice=context.createOscillator(),gain=context.createGain();
+            voice.type='sine';voice.frequency.setValueAtTime(1050+Math.random()*400,at);voice.frequency.exponentialRampToValueAtTime(540,at+.16);
+            gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(.09,at+.012);gain.gain.exponentialRampToValueAtTime(.0001,at+.65);
+            voice.connect(gain).connect(group.gain);track(group,voice,[gain]);voice.start(at);voice.stop(at+.7);
+        }else if(group.scene.startsWith('altar'))chime(group);
+        timer=setTimeout(()=>sceneSound(group),group.scene==='cave'?2300+Math.random()*1800:6500+Math.random()*2500);
+    }
     function start(){
         if(!context||!allowed())return stop();
         if(context.state!=='running'){context.resume().then(()=>{if(context.state==='running')start();}).catch(()=>{});return;}
@@ -36,10 +46,12 @@ export function createCampAmbience(){
             const now=context.currentTime,gain=context.createGain(),wind=context.createBufferSource(),filter=context.createBiquadFilter(),windGain=context.createGain(),gust=context.createOscillator(),gustGain=context.createGain();
             const group={scene,gain,sources:new Set(),nodes:[gain,filter,windGain,gustGain]};active=group;
             gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(.42,now+.3);gain.connect(context.destination);
-            wind.buffer=noise;wind.loop=true;filter.type='bandpass';filter.frequency.value=scene==='cold'?430:280;filter.Q.value=.5;
-            windGain.gain.value=scene==='cold'?.14:.035;gust.frequency.value=.13;gustGain.gain.value=scene==='cold'?.065:.012;
+            const outdoor=['cold','ruins'].includes(scene),cave=scene==='cave',altar=scene.startsWith('altar');
+            wind.buffer=noise;wind.loop=true;filter.type='bandpass';filter.frequency.value=cave?230:outdoor?430:280;filter.Q.value=cave?1.3:.5;
+            windGain.gain.value=outdoor?.14:cave?.11:scene==='altar-still'?.025:altar?.085:.035;gust.frequency.value=cave?.18:.13;gustGain.gain.value=outdoor?.065:cave?.035:altar?.018:.012;
             wind.connect(filter).connect(windGain).connect(gain);gust.connect(gustGain).connect(windGain.gain);track(group,wind);track(group,gust);wind.start();gust.start();
-            timer=setTimeout(()=>crackle(group),scene==='cold'?1800:450);
+            if(cave||altar)timer=setTimeout(()=>sceneSound(group),cave?1000:900);
+            else if(scene!=='ruins')timer=setTimeout(()=>crackle(group),scene==='cold'?1800:450);
             if(scene==='magic')chime(group);
         }catch{stop();}
     }
