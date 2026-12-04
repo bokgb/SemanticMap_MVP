@@ -18,29 +18,39 @@ const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
 const textSegments=typeof Intl.Segmenter==='function'?new Intl.Segmenter('ja',{granularity:'grapheme'}):null;
 let typing=null,typingTimer;
 function finishTyping(){
-    clearTimeout(typingTimer);if(!typing)return;typing.done=true;typing.scope.classList.add('is-revealed');typing.scope.dataset.typing='false';
+    cancelAnimationFrame(typingTimer);if(!typing)return;typing.done=true;typing.scope.classList.add('is-revealed');typing.scope.dataset.typing='false';
     const next=typing.scope.querySelector('[data-typing-next]');if(next)next.textContent=next.dataset.nextLabel;
 }
 function stopTyping(){finishTyping();typing=null;}
 function typeNarration(scope,key){
     if(!scope)return stopTyping();
+    if(typing?.scope===scope&&typing.key===key)return;
     const previous=typing,same=previous?.key===key,startedAt=same?previous.startedAt:performance.now(),elapsed=performance.now()-startedAt;
-    clearTimeout(typingTimer);if(!same)finishTyping();
-    const current={scope,key,startedAt,done:reducedMotion.matches||same&&previous.done};typing=current;
+    cancelAnimationFrame(typingTimer);if(!same)finishTyping();
+    const current={scope,key,startedAt,done:reducedMotion.matches||same&&previous.done,characters:[],shown:0};typing=current;
+    if(current.done)return finishTyping();
     scope.classList.remove('is-revealed');let delay=0;
+    for(const span of scope.querySelectorAll('.type-char'))span.replaceWith(document.createTextNode(span.textContent));
     for(const paragraph of scope.querySelectorAll('[data-typewriter]')){
         const walker=document.createTreeWalker(paragraph,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT),nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
         for(const node of nodes){
-            if(node.nodeName==='BR'){delay+=180;continue;}if(node.nodeType!==Node.TEXT_NODE)continue;
+            if(node.nodeName==='BR'){delay+=80;continue;}if(node.nodeType!==Node.TEXT_NODE)continue;
             const characters=textSegments?[...textSegments.segment(node.textContent)].map(part=>part.segment):Array.from(node.textContent),fragment=document.createDocumentFragment();
-            for(const character of characters){const span=document.createElement('span');span.className='type-char';span.textContent=character;span.style.animationDelay=`${delay-elapsed}ms`;fragment.append(span);delay+=/[。！？]/.test(character)?280:/[、…]/.test(character)?110:27;}
+            for(const character of characters){const span=document.createElement('span');span.className='type-char';span.textContent=character;fragment.append(span);current.characters.push({span,at:delay});delay+=/[。！？]/.test(character)?120:/[、…]/.test(character)?55:24;}
             node.replaceWith(fragment);
         }
         delay+=100;
     }
     if(current.done||elapsed>=delay)return finishTyping();
     scope.dataset.typing='true';const next=scope.querySelector('[data-typing-next]');if(next)next.textContent='すぐ表示';
-    typingTimer=setTimeout(()=>{if(typing===current)finishTyping();},Math.max(0,delay-elapsed+70));
+    const paint=now=>{
+        if(typing!==current||current.done)return;
+        const passed=now-startedAt;
+        while(current.shown<current.characters.length&&current.characters[current.shown].at<=passed)current.characters[current.shown++].span.style.opacity='1';
+        if(passed>=delay)return finishTyping();
+        typingTimer=requestAnimationFrame(paint);
+    };
+    paint(performance.now());
 }
 function refreshTyping(){
     if(state.phase==='intro'&&Number.isInteger(state.openingStep))typeNarration($('.camp-intro'),'opening:'+state.openingStep);
@@ -89,11 +99,24 @@ const openingBeats=[
 ];
 function openingMarkup(){
     const beat=openingBeats[state.openingStep],answer=beat.answer;
-    return `<h1 class="sr-only">冒険のはじまり</h1>${button('opening-skip','準備へ','opening-skip')}<div class="camp-atmosphere mood-${beat.mood}" aria-hidden="true"><div class="camp-wind"><i></i><i></i><i></i></div><div class="camp-firelight"></div><div class="camp-embers"><i></i><i></i><i></i><i></i><i></i></div>${state.openingStep===0?'<div class="wake-lids"></div>':''}</div><section class="camp-intro" data-action="opening-advance" aria-label="語り手の話"><div class="camp-story-heading"><span class="narrator-label">語り手</span><small>${esc(beat.title)}</small></div><p class="opening-line" data-typewriter aria-live="polite" aria-atomic="true">${esc(beat.line).replace(/\n/g,'<br>')}</p><div class="camp-intro-controls">${button('opening-back',icon('back'),'icon-button','aria-label="前の話に戻る"')}<span class="story-progress" aria-label="${state.openingStep+1} / 4">${openingBeats.map((_,i)=>`<i class="${i===state.openingStep?'current':''}"></i>`).join('')}</span>${button('opening-next',esc(answer),'primary',`data-typing-next data-next-label="${esc(answer)}"`)}</div><span class="type-hint" aria-hidden="true">タップですぐ表示</span></section>`;
+    return `<h1 class="sr-only">冒険のはじまり</h1>${button('opening-skip','準備へ','opening-skip')}<div class="camp-atmosphere mood-${beat.mood}" aria-hidden="true"><div class="camp-wind"><i></i><i></i><i></i></div><div class="camp-firelight"></div><div class="camp-embers"><i></i><i></i><i></i><i></i><i></i></div>${state.openingStep===0?'<div class="wake-lids"></div>':''}</div><section class="camp-intro" data-beat="${state.openingStep}" data-action="opening-advance" aria-label="語り手の話"><div class="camp-story-heading"><span class="narrator-label">語り手</span><small>${esc(beat.title)}</small></div><p class="opening-line" data-typewriter aria-live="polite" aria-atomic="true">${esc(beat.line).replace(/\n/g,'<br>')}</p><div class="camp-intro-controls">${button('opening-back',icon('back'),'icon-button','aria-label="前の話に戻る"')}<span class="story-progress" aria-label="${state.openingStep+1} / 4">${openingBeats.map((_,i)=>`<i class="${i===state.openingStep?'current':''}"></i>`).join('')}</span>${button('opening-next',esc(answer),'primary',`data-typing-next data-next-label="${esc(answer)}"`)}</div><span class="type-hint" aria-hidden="true">タップですぐ表示</span></section>`;
 }
 function render(){
     const scene=SCENES[state.stage];
     document.body.dataset.phase=state.phase;root.className='view-'+state.phase;
+    const panel=$('.camp-intro');
+    if(state.phase==='intro'&&Number.isInteger(state.openingStep)&&panel){
+        if(panel.dataset.beat!==String(state.openingStep)){
+            stopTyping();const beat=openingBeats[state.openingStep];panel.dataset.beat=state.openingStep;
+            $('.camp-atmosphere').className='camp-atmosphere mood-'+beat.mood;$('.wake-lids')?.remove();
+            panel.querySelector('.camp-story-heading small').textContent=beat.title;
+            panel.querySelector('.opening-line').innerHTML=esc(beat.line).replace(/\n/g,'<br>');
+            const progress=panel.querySelector('.story-progress');progress.setAttribute('aria-label',(state.openingStep+1)+' / 4');
+            [...progress.children].forEach((dot,i)=>dot.classList.toggle('current',i===state.openingStep));
+            const next=panel.querySelector('[data-typing-next]');next.dataset.nextLabel=beat.answer;next.textContent=beat.answer;
+        }
+        audio.updateButton();refreshTyping();return;
+    }
     let html='';
     if(state.phase==='intro'){
         const started=Number.isInteger(state.openingStep);

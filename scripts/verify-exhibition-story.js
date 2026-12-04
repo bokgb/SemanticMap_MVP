@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import {chromium} from '@playwright/test';
+import {chromium,webkit} from '@playwright/test';
 import {SAVE_KEY,SCENES,SAMPLES,freshState} from '../exhibition-core.js';
-const base=process.env.TEST_ORIGIN||'http://127.0.0.1:8000',output='work/exhibition-story';await fs.mkdir(output,{recursive:true});
-const report={playerOpening:[],scenes:[],results:[],errors:[],realAI:false},browser=await chromium.launch();
+const base=process.env.TEST_ORIGIN||'http://127.0.0.1:8000',output=process.env.TEST_OUTPUT||'work/exhibition-story';await fs.mkdir(output,{recursive:true});
+const engine=process.env.TEST_BROWSER==='webkit'?webkit:chromium;
+const report={browser:engine.name(),playerOpening:[],scenes:[],results:[],errors:[],realAI:false},browser=await engine.launch(process.env.TEST_WEBKIT_EXECUTABLE?{executablePath:process.env.TEST_WEBKIT_EXECUTABLE}:{});
 try{
     const page=await browser.newPage({locale:'ja-JP',reducedMotion:'reduce'});page.on('pageerror',e=>report.errors.push(e.message));
     let requests=0,outcome='partial',verbose=false;
@@ -36,7 +37,9 @@ try{
             assert.ok(await page.evaluate(()=>{const fire=document.querySelector('.camp-fire').getBoundingClientRect(),tent=document.querySelector('.camp-tent').getBoundingClientRect(),panel=document.querySelector('.camp-intro').getBoundingClientRect();return fire.top>0&&fire.bottom<panel.top-5&&tent.bottom<panel.top-5&&panel.height<innerHeight*.4&&document.documentElement.scrollWidth<=innerWidth;}),'The larger dialogue leaves the entire campfire and tent visible');
             assert.ok(await page.locator('.camp-intro-controls').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight));await page.screenshot({path:output+'/grouped-'+step+'-'+width+'-'+height+'.png'});
             if(step===1&&width===390&&height===667){await page.reload();assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).openingStep,SAVE_KEY),step);}
+            await page.evaluate(()=>{window.campBefore=document.querySelector('.camp-art');window.panelBefore=document.querySelector('.camp-intro');});
             await (step===0?page.locator('.opening-line'):page.locator('[data-action="opening-next"]')).click();
+            if(step<3)assert.ok(await page.evaluate(()=>window.campBefore===document.querySelector('.camp-art')&&window.panelBefore===document.querySelector('.camp-intro')),'Turning a page reuses the camp and panel without restarting their animations');
         }
         assert.ok((await page.locator('.dock-heading').innerText()).includes('きみのもちもの'));
         assert.deepEqual(await page.locator('.prep-world>.world-svg').evaluate(e=>({art:e.outerHTML,rect:JSON.stringify(e.getBoundingClientRect())})),camp,'Preparation must keep the same camp and camera');
@@ -49,7 +52,7 @@ try{
     const historical={...freshState(),phase:'reply',stage:2,prepared:3,bag:items(),cleared:[true,true,true],progress:[2,2,2],reply:'前の旅の手紙です。ポコより',replySource:'ai'};delete historical.replyAuthor;
     await seed(historical);assert.equal(await page.locator('h1').innerText(),'前の冒険の手紙');assert.equal(await page.locator('.received').innerText(),historical.reply);
     await page.setViewportSize({width:390,height:844});await page.emulateMedia({reducedMotion:'no-preference'});await seed({...freshState(),openingStep:0});
-    await page.waitForTimeout(150);const letters=await page.locator('.opening-line .type-char').evaluateAll(elements=>({total:elements.length,visible:elements.filter(e=>Number(getComputedStyle(e).opacity)>.9).length}));assert.ok(letters.visible>0&&letters.visible<letters.total,'Letters appear gradually without moving the paragraph');
+    await page.waitForTimeout(150);const letters=await page.locator('.opening-line .type-char').evaluateAll(elements=>({total:elements.length,visible:elements.filter(e=>Number(getComputedStyle(e).opacity)>.9).length}));assert.ok(letters.visible>0&&letters.visible<letters.total,'Letters appear gradually without moving the paragraph');assert.ok(await page.locator('.type-char').evaluateAll(elements=>elements.every(e=>e.getAnimations().length===0)),'Letters share one frame timeline instead of individual CSS animations');
     const beforeReveal=await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY);await page.locator('[data-action="opening-next"]').click();assert.equal(await page.evaluate(k=>localStorage.getItem(k),SAVE_KEY),beforeReveal,'First tap reveals without advancing');assert.equal(await page.locator('.camp-intro').getAttribute('data-typing'),'false');
     await page.locator('[data-action="opening-next"]').click();assert.equal(await page.locator('.camp-intro').getAttribute('data-typing'),'true');await page.locator('.opening-line').click();assert.equal(await page.locator('.camp-intro').getAttribute('data-typing'),'false');assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).openingStep,SAVE_KEY),1);await page.locator('.opening-line').click();assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).openingStep,SAVE_KEY),2);assert.equal(await page.locator('.camp-intro').getAttribute('data-typing'),'true');
     await page.locator('[data-action="opening-back"]').click();assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).openingStep,SAVE_KEY),1);await page.locator('[data-action="opening-skip"]').click();await page.waitForTimeout(150);assert.equal(await page.locator('.type-char').count(),0);assert.ok(await page.locator('.pack-dock').isVisible());
