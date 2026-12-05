@@ -1,7 +1,7 @@
 // Exhibition rules are independent of the experiment and research stores.
-import {candidateVerbs,CUSTOM_VERB,validCustomIdea,isCompanion} from './exhibition-actions.js?v=goals35';
-import {storyEvent,storyOptions,STORY_TAGS,STORY_VISUALS,DISCOVERIES} from './exhibition-story.js?v=goals35';
-import {WORLD_CHANGES,allowedWorldChanges,episodeGoal,episodeResult,isSceneExit} from './exhibition-episodes.js?v=goals35';
+import {candidateVerbs,CUSTOM_VERB,validCustomIdea,isCompanion} from './exhibition-actions.js?v=combat36';
+import {storyEvent,storyOptions,STORY_TAGS,STORY_VISUALS,DISCOVERIES} from './exhibition-story.js?v=combat36';
+import {WORLD_CHANGES,allowedWorldChanges,episodeGoal,episodeResult,isSceneExit} from './exhibition-episodes.js?v=combat36';
 export const SAVE_KEY = 'semantic-map-adventure-exhibition-v01';
 export const SCENES = [
     {id:'ruins',title:'古びた遺跡',arrival:'門の奥から「だれか……」。石碑の上には「大きな音に注意」。',lead:'つるにおおわれた門の奥から、小さな声が聞こえる。風の音に混じって、「だれか」と。',
@@ -121,7 +121,12 @@ export function fallbackJudgment(s,action) {
     if(isCompanion(item)){
         const act=v===CUSTOM_VERB?String(action.idea||'').trim():v;
         let outcome='failure',narrative='手を尽くしたが、目の前の仕掛けは動かなかった。';
-        if(v==='切る'&&action.target==='vines'){outcome='success';narrative='サクッ。つるが落ち、きみが取っ手を回すと門が開いた。';}
+        if(v==='戦う'&&action.target==='monster'){
+            const traits=item.traits.join(' '),electric=/電気|電撃|雷|放電/.test(traits),armed=/剣|刃|武器|戦え|戦闘|攻撃|格闘|力持ち|力が強/.test(traits);
+            if(electric||armed)return {...result('success',`${word}に${target}と戦うよう頼み、${electric?'小さな電撃':'一撃'}で道をあけてもらった。`,'びっくりしたスライムが横へ跳び、通り道がひらいた。','consume'),departure:`${word}は力を使い、光の粒になって消えた。`};
+            outcome='partial';narrative='仲間が前に出ると、スライムが足を止めた。話を聞く余裕ができた。';
+        }
+        else if(v==='切る'&&action.target==='vines'){outcome='success';narrative='サクッ。つるが落ち、きみが取っ手を回すと門が開いた。';}
         else if(v==='照らす'){outcome=action.target==='darkness'||action.target==='altar'?'success':'partial';narrative=action.target==='darkness'?'光が岩肌を照らし、横道を通る足場が見えた。':'光が差し、隠れていた印やすき間が見えてきた。';}
         else if(['調べる','動かす','支える','押す','開ける','なぞる','こする','伝える','楽しませる','結ぶ','包む'].includes(v)){outcome='partial';narrative=action.target==='tablet'?'ほこりが落ち、門の取っ手と同じ印が現れた。':action.target==='monster'?'スライムが振り向き、警戒が少しゆるんだ。':action.target==='glow'?'風が弱まった。ランタンの割れ目は、まだふさぐ必要がある。':'手助けで少し状況が変わった。先へ進むための手がかりが見える。';}
         return {...result(outcome,`${word}に${target}を「${act}」と頼み、手助けしてもらった。`,narrative,'consume'),departure:`${word}は一度の手助けを終え、光の粒になって消えた。`};

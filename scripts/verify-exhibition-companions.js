@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {chromium,webkit} from '@playwright/test';
 import {SAVE_KEY,SCENES,SAMPLES,freshState,restoreState,validItem,applyJudgment,validateJudgment,fallbackJudgment,enterStage,takeStoryChoice} from '../exhibition-core.js';
-import {candidateVerbs,fallbackActions,actionCacheKey} from '../exhibition-actions.js';
+import {ACTION_CACHE_KEY,candidateVerbs,fallbackActions,availableActions,actionCacheKey} from '../exhibition-actions.js';
 
 const live=process.argv.includes('--live'),base=process.env.TEST_ORIGIN||'http://127.0.0.1:8000',output='work/exhibition-companions';
 await fs.mkdir(output,{recursive:true});
 const report={live,checks:[],responses:[],errors:[]},photo='data:image/jpeg;base64,AAAA';
 const friend=(id='friend')=>({id,kind:'companion',word:'写真の友だち',kana:'しゃしんのともだち',traits:['手で支えられる','話せる'],photo,sample:false});
+const pikachu=()=>({...friend('pikachu'),word:'ピカチュウ',kana:'ぴかちゅう',traits:['電気を出せる','電撃が使える']});
 const play=(companion=friend())=>({...freshState(),phase:'play',stage:0,prepared:3,shots:3,bag:[{...SAMPLES[3],id:'pen',sample:true},companion]});
 const judgment=(outcome='partial')=>({outcome,toolUse:'きみは写真の友だちに、石の門を支えるよう頼んだ。',narrative:outcome==='success'?'門が開き、通れる道がひらいた。':'門が少し動いたが、つるが取っ手に残っている。',itemEffect:'keep',newName:'',departure:'写真の友だちは手助けを終え、光の粒になって消えた。'});
 // Consumption belongs to the game state, regardless of the model's itemEffect.
@@ -32,6 +33,22 @@ assert.throws(()=>validateJudgment({...judgment(),departure:''},{kind:'companion
 const offline=play(),offlineAction={target:'gate',verb:'支える',itemId:'friend'};
 assert.ok(applyJudgment(offline,offlineAction,fallbackJudgment(offline,offlineAction),'fallback'));assert.equal(offline.bag.length,1);assert.ok(offline.log[0].departure);
 report.checks.push('one use on all outcomes; no stage recharge; legacy saves; role-specific verbs; offline departure');
+// A full, older social-action cache must never hide the player's combat choice.
+for(const prepared of [undefined,{verbs:[]},{verbs:['伝える','楽しませる','調べる']},{verbs:['戦う','伝える']}]){
+    const verbs=availableActions(prepared,pikachu(),{id:'monster'}).verbs;
+    assert.ok(verbs.includes('戦う'));assert.ok(verbs.length<=3);assert.equal(new Set(verbs).size,verbs.length);
+}
+assert.ok(fallbackActions(pikachu(),{id:'monster'}).includes('戦う'));
+assert.ok(!availableActions(undefined,pikachu(),{id:'spirit'}).verbs.includes('戦う'));
+for(const helper of [pikachu(),{...friend('swordsman'),word:'剣士',traits:['剣で戦える']},friend()]){
+    const s={...play(helper),stage:1,cleared:[true,false,false],progress:[2,0,0]},action={itemId:helper.id,target:'monster',verb:'戦う'};
+    assert.ok(applyJudgment(s,action,fallbackJudgment(s,action),'fallback'));
+    assert.equal(s.log.at(-1).outcome,helper.id==='friend'?'partial':'success');
+    assert.equal(s.bag.some(i=>i.id===helper.id),false);assert.equal(s.log.at(-1).visual,'knock');
+    assert.ok(restoreState(JSON.stringify(s)));
+    if(helper.id==='pikachu')assert.match(s.log.at(-1).toolUse,/電撃/);
+}
+report.checks.push('combat survives full cached/social recommendations; listed powers work offline; ordinary helpers gain no invented power');
 
 for(const name of live?['chromium']:['chromium','webkit']){
     const browser=await (name==='webkit'?webkit:chromium).launch(name==='webkit'&&process.env.TEST_WEBKIT_EXECUTABLE?{executablePath:process.env.TEST_WEBKIT_EXECUTABLE}:{});
@@ -57,6 +74,11 @@ for(const name of live?['chromium']:['chromium','webkit']){
             assert.ok(body.generationConfig.response_schema.required.includes('departure'));
             if(mode==='held'){held=route;heldResolve();return;}
             if(mode==='offline')return route.fulfill({status:503,body:'offline'});
+            if(mode==='battle'){
+                assert.match(prompt,/friendly does not forbid combat/);
+                assert.match(prompt,/電気を出せる/);
+                return route.fulfill(response({outcome:'success',toolUse:'きみはピカチュウに魔物と戦うよう頼み、小さな電撃で道をあけてもらった。',narrative:'バチッ。スライムが横に跳び、洞窟の先へ進めるようになった。',itemEffect:'consume',newName:'',worldChange:'leave-guardian',nextHook:'',departure:'ピカチュウは力を使い、光の粒になって消えた。'}));
+            }
             return route.fulfill(response({...judgment(mode),worldChange:mode==='failure'?'none':mode==='success'?'enter-quiet':'gate-ready',nextHook:'門の開け方を選ぼう。'}));
         });
         const save=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),SAVE_KEY);
@@ -102,6 +124,28 @@ for(const name of live?['chromium']:['chromium','webkit']){
                 if(outcome==='success')assert.ok((await save()).log.at(-1).photo,'Consumed companion photo survives reload');
             }
             report.checks.push(`${name}: photo card labels; cancellation; all outcomes; offline; reload; mobile result controls`);
+            for(const combatMode of ['battle','offline']){
+                const helper={...pikachu(),photo:dataPhoto},state={...play(helper),stage:1,cleared:[true,false,false],progress:[2,0,0]};
+                const cached=[[actionCacheKey(1,'monster',helper),{verbs:['伝える','楽しませる','調べる'],source:'ai'}]];
+                await page.evaluate(({key,cached})=>localStorage.setItem(key,JSON.stringify(cached)),{key:ACTION_CACHE_KEY,cached});
+                mode=combatMode;await seed(state);
+                await page.locator('[data-action="target"][data-id="monster"]').click();
+                await page.locator('[data-action="item"][data-id="pikachu"]').click();
+                assert.equal(await page.locator('[data-verb="戦う"]').count(),1);
+                assert.ok(await page.locator('[data-action="verb"]').count()<=3);
+                if(combatMode==='battle')await page.screenshot({path:`${output}/${name}-pikachu-actions.png`});
+                await page.locator('[data-verb="戦う"]').click();await page.locator('[data-action="judge"]').click();
+                await page.locator('#overlay[data-kind="result"]').waitFor();
+                const after=await save(),entry=after.log.at(-1);
+                assert.equal(after.cleared[1],true);assert.equal(entry.worldChange,'leave-guardian');
+                assert.equal(entry.source,combatMode==='battle'?'ai':'fallback');assert.match(entry.toolUse,/ピカチュウ.*魔物.*電撃/);
+                assert.equal(entry.visual,'knock');assert.ok(!entry.storyTags.includes('friend'));
+                assert.ok(entry.departure);assert.ok(!after.bag.some(i=>i.id==='pikachu'));assert.equal(after.shots,state.shots);
+                assert.ok(await page.locator('#overlay-footer').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight));
+                if(combatMode==='battle')await page.screenshot({path:`${output}/${name}-pikachu-result.png`});
+                await close();await page.reload();assert.ok(!(await save()).bag.some(i=>i.id==='pikachu'));
+            }
+            report.checks.push(`${name}: existing cached Pikachu offers combat; AI and offline attacks open cave; helper consumed; progress survives reload`);
         }
     }finally{await browser.close();}
 }

@@ -1,5 +1,5 @@
 // Story consequences come from committed actions, never from generated prose alone.
-import {episodeFacts,episodeGoal} from './exhibition-episodes.js?v=goals35';
+import {episodeFacts,episodeGoal} from './exhibition-episodes.js?v=combat36';
 export const STORY_TAGS=['noise','rune','friend','rescued','bypass','cut','shift'];
 export const STORY_VISUALS=['cut','shift','rune','knock','offer','light','shelter','mend','open','fail'];
 export const DISCOVERIES=['guardian','lantern'];
@@ -14,6 +14,7 @@ export function storyEvent(stage,action,item,result,cleared){
         if(stage===0&&action.target==='vines'&&change!=='none')tags.push(cutting?'cut':'shift');
         if(change==='escort-light')tags.push('friend','rescued');
         if(change==='leave-guardian')tags.push('bypass');
+        if(stage===1&&action.target==='monster'&&verb==='戦う')return {storyTags:tags,visual:ok?'knock':'fail',consequence:''};
         const visual=change==='rune-read'?'rune':stage===0&&action.target==='vines'&&change!=='none'?(cutting?'cut':'shift'):change==='gate-unlatched'?'shift':change.startsWith('enter-')?'open':change==='guardian-calm'?'offer':['lantern-sheltered','escort-light'].includes(change)?'shelter':change==='leave-guardian'?(action.target==='monster'?'offer':'light'):change==='path-found'?'light':change==='path-secured'?'mend':change==='wind-blocked'?'mend':change==='exit-mark-found'||change==='exit-aligned'?'rune':change==='light-connected'?'light':change==='spirit-guidance'?'offer':ok?'mend':'fail';
         return {storyTags:tags,visual,consequence:change==='rune-read'?'下の印は「取っ手を左へ」。この手順で門を開けられる。':''};
     }

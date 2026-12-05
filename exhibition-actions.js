@@ -4,7 +4,7 @@ export const ACTION_CACHE_KEY='semantic-map-adventure-exhibition-actions-v1';
 export const CUSTOM_VERB='工夫する';
 export const isCompanion=item=>item?.kind==='companion';
 export const validCustomIdea=idea=>typeof idea==='string'&&idea.trim().length>0&&idea.trim().length<=60;
-export const ACTION_GUIDANCE='For each item and target choose up to 3 distinct, physically coherent Japanese actions in order of suitability. These are ATTEMPTS, not guaranteed solutions: allow probing, making sounds, wiping, supporting, tying and social uses when the real item supports them, even if they may fail or only reveal a clue. Use only allowed verbs and actual physical properties. Return [] only if no coherent shortcut fits; never fill slots with unrelated actions or generic investigation that ignores the item. Plain scissors cannot illuminate a tablet or cut stone, but can trace or tap it. Bread cannot cut vines. A dumbbell can shift vines, support something, knock on stone or act as a weight, never emit light. Cloth can wipe dust, tie, decorate or be shown to an NPC. Any item can help tell a memory about the journey. For kind:companion, the photo summons a one-use helper, not a handheld object: actions mean asking that helper to act. Use its listed assistance or one modest listed fictional power; ordinary people can move/support things, investigate and talk. Never give the companion itself away, use a person as a weight, or invent an omnipotent power. For kind:item, no arbitrary magic or invented abilities. Offer different approaches rather than synonyms for one correct answer.';
+export const ACTION_GUIDANCE='For each item and target choose up to 3 distinct, physically coherent Japanese actions in order of suitability. These are ATTEMPTS, not guaranteed solutions: allow probing, making sounds, wiping, supporting, tying and social uses when the real item supports them, even if they may fail or only reveal a clue. Use only allowed verbs and actual physical properties. Return [] only if no coherent shortcut fits; never fill slots with unrelated actions or generic investigation that ignores the item. Plain scissors cannot illuminate a tablet or cut stone, but can trace or tap it. Bread cannot cut vines. A dumbbell can shift vines, support something, knock on stone or act as a weight, never emit light. Cloth can wipe dust, tie, decorate or be shown to an NPC. Any item can help tell a memory about the journey. For kind:companion, the photo summons a one-use helper, not a handheld object: actions mean asking that helper to act. Use its listed assistance or one modest listed fictional power; ordinary people can move/support things, investigate and talk. Never give the companion itself away, use a person as a weight, or invent an omnipotent power. For kind:item, no arbitrary magic or invented abilities. When kind:companion faces monster, include 戦う as a valid attempt using its listed assistance or signature ability; a friendly guardian does not remove the player’s choice to fight. Offer different approaches rather than synonyms for one correct answer.';
 export const actionCacheKey=(stage,targetId,item)=>JSON.stringify([stage,targetId,item.id,item.word,item.traits,item.kind||'item','goals-1']);
 export function sceneActionSchema(scene){return {type:'OBJECT',properties:Object.fromEntries(scene.targets.map(target=>[target.id,{type:'ARRAY',items:{type:'STRING',enum:ACTION_VERBS}}])),required:scene.targets.map(target=>target.id)};}
 function abilities(item){
@@ -52,6 +52,7 @@ export function validateActions(result,item,target){
 export function fallbackActions(item,target){
     const a=abilities(item),id=target.id,preferred=[];
     if(isCompanion(item)){
+        if(id==='monster')preferred.push('戦う');
         if(a.cut&&id==='vines')preferred.push('切る');
         if(a.light)preferred.push('照らす');
         if(['gate','glow','altar'].includes(id))preferred.push('支える');
@@ -83,5 +84,7 @@ export function fallbackActions(item,target){
 }
 export function availableActions(prepared,item,target){
     const proposed=prepared?.verbs||[];
-    return {verbs:[...new Set([...proposed,...fallbackActions(item,target)])].slice(0,3),source:proposed.length?'ai':'fallback'};
+    // Keep this player choice even when an older AI cache has three social actions.
+    const required=isCompanion(item)&&target?.id==='monster'?['戦う']:[];
+    return {verbs:[...new Set([...required,...proposed,...fallbackActions(item,target)])].slice(0,3),source:proposed.length?'ai':'fallback'};
 }
