@@ -1,10 +1,11 @@
 // AI chooses a small set of actions; these physical limits also apply when offline.
 export const ACTION_VERBS=['調べる','動かす','切る','結ぶ','照らす','飾る','渡す','楽しませる','伝える','書く','開ける','直す','戦う','押す','たたく','なぞる','こする','支える','重りにする','見せる','包む'];
+export const MAX_ACTIONS=5;
 export const ACTION_CACHE_KEY='semantic-map-adventure-exhibition-actions-v1';
 export const CUSTOM_VERB='工夫する';
 export const isCompanion=item=>item?.kind==='companion';
 export const validCustomIdea=idea=>typeof idea==='string'&&idea.trim().length>0&&idea.trim().length<=60;
-export const ACTION_GUIDANCE='For each item and target choose up to 3 distinct, physically coherent Japanese actions in order of suitability. These are ATTEMPTS, not guaranteed solutions: allow probing, making sounds, wiping, supporting, tying and social uses when the real item supports them, even if they may fail or only reveal a clue. Use only allowed verbs and actual physical properties. Return [] only if no coherent shortcut fits; never fill slots with unrelated actions or generic investigation that ignores the item. Plain scissors cannot illuminate a tablet or cut stone, but can trace or tap it. Bread cannot cut vines. A dumbbell can shift vines, support something, knock on stone or act as a weight, never emit light. Cloth can wipe dust, tie, decorate or be shown to an NPC. Any item can help tell a memory about the journey. For kind:companion, the photo summons a one-use helper, not a handheld object: actions mean asking that helper to act. Use its listed assistance or one modest listed fictional power; ordinary people can move/support things, investigate and talk. Never give the companion itself away, use a person as a weight, or invent an omnipotent power. For kind:item, no arbitrary magic or invented abilities. When kind:companion faces monster, include 戦う as a valid attempt using its listed assistance or signature ability; a friendly guardian does not remove the player’s choice to fight. Offer different approaches rather than synonyms for one correct answer.';
+export const ACTION_GUIDANCE='For each item and target choose up to 5 distinct, physically coherent Japanese actions in order of suitability. The count is flexible: offer fewer when fewer actions fit, and never pad the list to five. These are ATTEMPTS, not guaranteed solutions: allow probing, making sounds, wiping, supporting, tying and social uses when the real item supports them, even if they may fail or only reveal a clue. Use only allowed verbs and actual physical properties. Return [] only if no coherent shortcut fits; never fill slots with unrelated actions or generic investigation that ignores the item. Plain scissors cannot illuminate a tablet or cut stone, but can trace or tap it. Bread cannot cut vines. A dumbbell can shift vines, support something, knock on stone or act as a weight, never emit light. Cloth can wipe dust, tie, decorate or be shown to an NPC. Any item can help tell a memory about the journey. For kind:companion, the photo summons a one-use helper, not a handheld object: actions mean asking that helper to act. Use its listed assistance or one modest listed fictional power; ordinary people can move/support things, investigate and talk. Never give the companion itself away, use a person as a weight, or invent an omnipotent power. For kind:item, no arbitrary magic or invented abilities. When kind:companion faces monster, include 戦う as a valid attempt using its listed assistance or signature ability; a friendly guardian does not remove the player’s choice to fight. Offer different approaches rather than synonyms for one correct answer.';
 export const actionCacheKey=(stage,targetId,item)=>JSON.stringify([stage,targetId,item.id,item.word,item.traits,item.kind||'item','goals-1']);
 export function sceneActionSchema(scene){return {type:'OBJECT',properties:Object.fromEntries(scene.targets.map(target=>[target.id,{type:'ARRAY',items:{type:'STRING',enum:ACTION_VERBS}}])),required:scene.targets.map(target=>target.id)};}
 function abilities(item){
@@ -46,7 +47,7 @@ export function candidateVerbs(item,target){
 }
 export function validateActions(result,item,target){
     const allowed=candidateVerbs(item,target),verbs=result?.verbs;
-    if(!Array.isArray(verbs)||verbs.length>3||new Set(verbs).size!==verbs.length||verbs.some(v=>!allowed.includes(v)))throw Error('Invalid item-target actions');
+    if(!Array.isArray(verbs)||verbs.length>MAX_ACTIONS||new Set(verbs).size!==verbs.length||verbs.some(v=>!allowed.includes(v)))throw Error('Invalid item-target actions');
     return [...verbs];
 }
 export function fallbackActions(item,target){
@@ -59,7 +60,7 @@ export function fallbackActions(item,target){
         if(id==='vines')preferred.push('動かす');
         if(['monster','spirit','memory'].includes(id))preferred.push('伝える','楽しませる');
         preferred.push('調べる');
-        return preferred.filter(v=>candidateVerbs(item,target).includes(v)).slice(0,3);
+        return preferred.filter(v=>candidateVerbs(item,target).includes(v)).slice(0,MAX_ACTIONS);
     }
     if(a.cut&&id==='vines')preferred.push('切る');
     if(a.light&&['darkness','tablet','gate','altar','glow','monster'].includes(id))preferred.push('照らす');
@@ -80,11 +81,11 @@ export function fallbackActions(item,target){
     if((a.cloth||a.tie)&&id==='altar')preferred.push('飾る');
     if(id==='memory')preferred.push('伝える');
     if(['monster','spirit'].includes(id))preferred.push('渡す','見せる','楽しませる');
-    return [...new Set(preferred)].filter(v=>candidateVerbs(item,target).includes(v)).slice(0,3);
+    return [...new Set(preferred)].filter(v=>candidateVerbs(item,target).includes(v)).slice(0,MAX_ACTIONS);
 }
 export function availableActions(prepared,item,target){
     const proposed=prepared?.verbs||[];
     // Keep this player choice even when an older AI cache has three social actions.
     const required=isCompanion(item)&&target?.id==='monster'?['戦う']:[];
-    return {verbs:[...new Set([...required,...proposed,...fallbackActions(item,target)])].slice(0,3),source:proposed.length?'ai':'fallback'};
+    return {verbs:[...new Set([...required,...proposed,...fallbackActions(item,target)])].slice(0,MAX_ACTIONS),source:proposed.length?'ai':'fallback'};
 }

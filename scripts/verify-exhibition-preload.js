@@ -9,7 +9,8 @@ await fs.mkdir(output,{recursive:true});
 const cases=[
     {id:'scissors-vines',word:'ハサミ',traits:['刃がある','金属','切れる'],target:'vines',verbs:['切る','動かす'],required:'切る'},
     {id:'scissors-tablet',word:'ハサミ',traits:['刃がある','金属','光を反射する'],target:'tablet',verbs:['なぞる','こする'],forbidden:['切る','照らす']},
-    {id:'bread-vines',word:'パン',traits:['食べられる','やわらかい'],target:'vines',verbs:[],empty:true}
+    {id:'bread-vines',word:'パン',traits:['食べられる','やわらかい'],target:'vines',verbs:[],empty:true},
+    {id:'five-tablet',word:'多機能ペン',traits:['書ける','硬い'],target:'tablet',verbs:['書く','なぞる','こする','たたく','調べる']}
 ];
 const report={mode:live?'real scene batches from recognized metadata':'mocked preload lifecycle',cases:[],responses:[],errors:[]},reads=[];
 const browser=await chromium.launch();
@@ -45,6 +46,18 @@ try{
         validateActions(result,item,SCENES[0].targets.find(t=>t.id===test.target));if(test.required)assert.ok(result.verbs.includes(test.required));for(const v of test.forbidden||[])assert.ok(!result.verbs.includes(v));if(test.empty&&!live)assert.deepEqual(result.verbs,[]);
         const cache=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),ACTION_CACHE_KEY);assert.equal(cache.filter(([key])=>JSON.parse(key)[0]===0).length,3,'One batch prepares every target');
         report.cases.push({id:test.id,preparationMs:Date.now()-began,...result});
+        if(test.id==='five-tablet'){
+            assert.equal(result.verbs.length,5);
+            for(const viewport of [{width:320,height:568},{width:402,height:700}]){
+                await page.setViewportSize(viewport);
+                const bounds=await page.locator('[data-action="verb"]').evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,height:r.height};}));
+                assert.ok(bounds.every(r=>r.left>=0&&r.right<=viewport.width&&r.top>=0&&r.bottom<=viewport.height&&r.height>=44));
+                assert.ok(new Set(bounds.map(r=>Math.round(r.top))).size>=2,'Five choices wrap into multiple rows');
+                await page.locator('[data-action="verb"]').last().click();assert.ok(await page.locator('[data-action="judge"]').isEnabled());
+                await page.screenshot({path:`${output}/five-actions-${viewport.width}.png`});
+            }
+            await page.setViewportSize({width:390,height:844});
+        }
     }
     // All targets and a reload use the same prepared result, without another call.
     const lastSource=(await select('vines')).source;let count=requests;await select('tablet');await select('gate');await page.reload();await page.locator('.scene-art').waitFor();await page.waitForTimeout(300);assert.equal(requests,count);assert.equal((await select('vines')).source,lastSource);
@@ -61,7 +74,7 @@ try{
         for(const {route,data} of held.splice(0))await route.fulfill(response(prepared(data)));await waitPrepared(0,'tablet',item);assert.equal(await page.locator('[data-verb="切る"]').count(),0);
         // Photo recognition returns all first-scene actions in the same response.
         mode='normal';await seed(null,{phase:'prep'});count=requests;await page.locator('#camera-file').setInputFiles('assets/sample-photos/pen.jpg');await page.locator('[data-action="store"]').click();
-        await page.evaluate(k=>{const s=JSON.parse(localStorage.getItem(k));s.phase='play';s.stage=0;s.prepared=3;localStorage.setItem(k,JSON.stringify(s));},SAVE_KEY);await page.reload();await page.locator('.scene-art').waitFor();const combined=await select('tablet');assert.equal(combined.source,'ai');assert.deepEqual(combined.verbs,['なぞる','書く','調べる']);await page.waitForTimeout(300);assert.equal(requests,count+1,'Recognition and all scene actions require one call');
+        await page.evaluate(k=>{const s=JSON.parse(localStorage.getItem(k));s.phase='play';s.stage=0;s.prepared=3;localStorage.setItem(k,JSON.stringify(s));},SAVE_KEY);await page.reload();await page.locator('.scene-art').waitFor();const combined=await select('tablet');assert.equal(combined.source,'ai');assert.deepEqual(combined.verbs,['なぞる','書く','調べる','たたく','こする']);await page.waitForTimeout(300);assert.equal(requests,count+1,'Recognition and all scene actions require one call');
         // Prepare the next scene during the judgment, then select there without a request.
         await page.locator('[data-verb="なぞる"]').click();await page.locator('[data-action="judge"]').click();await page.locator('#overlay[data-outcome]').waitFor();item=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).bag[0],SAVE_KEY);await waitPrepared(1,'monster',item);await page.locator('#overlay-footer [data-action="story-choice"][data-id="ruin-mechanism"]').click();await page.locator('#overlay [data-action="close"]').first().click();count=requests;await page.locator('#adventure [data-action="next"]').click();await page.locator('[data-action="journey-continue"]').click();assert.equal((await select('monster')).source,'ai');assert.equal(requests,count);
         // Invalid batches and a timeout retain instant physically matched choices.

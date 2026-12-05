@@ -20,7 +20,11 @@ for(const test of cases){
     validateActions({verbs:fallbackActions(test,targetFor(test))},test,targetFor(test));
 }
 const scissors=cases[1];
-for(const verbs of ['切る',['照らす'],['切る'],['調べる','調べる'],['調べる','こする','なぞる','押す'],['魔法をかける']])assert.throws(()=>validateActions({verbs},scissors,targetFor(scissors)));
+for(const verbs of ['切る',['照らす'],['切る'],['調べる','調べる'],['調べる','動かす','こする','なぞる','押す','たたく'],['魔法をかける']])assert.throws(()=>validateActions({verbs},scissors,targetFor(scissors)));
+const five=['調べる','こする','なぞる','押す','たたく'];
+assert.deepEqual(validateActions({verbs:five},scissors,targetFor(scissors)),five);
+assert.equal(availableActions({verbs:five},scissors,targetFor(scissors)).verbs.length,5);
+assert.deepEqual(availableActions({verbs:[]},cases[3],targetFor(cases[3])).verbs,[],'Do not pad an unsuitable pair to five');
 const state={...freshState(),phase:'play',stage:0,prepared:3,bag:[{...cases[2],id:'weight',photo:SAMPLES[0].photo,kana:''}]};
 const verdict={outcome:'partial',itemEffect:'keep',newName:'',toolUse:'ダンベルを重りにしてつるをずらした。',narrative:'石碑が見えた。'};
 assert.ok(applyJudgment(state,{target:'vines',itemId:'weight',verb:'重りにする'},verdict,'ai'),'A generated action outside the former target list must work');

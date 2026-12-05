@@ -36,7 +36,7 @@ report.checks.push('one use on all outcomes; no stage recharge; legacy saves; ro
 // A full, older social-action cache must never hide the player's combat choice.
 for(const prepared of [undefined,{verbs:[]},{verbs:['伝える','楽しませる','調べる']},{verbs:['戦う','伝える']}]){
     const verbs=availableActions(prepared,pikachu(),{id:'monster'}).verbs;
-    assert.ok(verbs.includes('戦う'));assert.ok(verbs.length<=3);assert.equal(new Set(verbs).size,verbs.length);
+    assert.ok(verbs.includes('戦う'));assert.ok(verbs.length<=5);assert.equal(new Set(verbs).size,verbs.length);
 }
 assert.ok(fallbackActions(pikachu(),{id:'monster'}).includes('戦う'));
 assert.ok(!availableActions(undefined,pikachu(),{id:'spirit'}).verbs.includes('戦う'));
@@ -132,7 +132,7 @@ for(const name of live?['chromium']:['chromium','webkit']){
                 await page.locator('[data-action="target"][data-id="monster"]').click();
                 await page.locator('[data-action="item"][data-id="pikachu"]').click();
                 assert.equal(await page.locator('[data-verb="戦う"]').count(),1);
-                assert.ok(await page.locator('[data-action="verb"]').count()<=3);
+                assert.ok(await page.locator('[data-action="verb"]').count()<=5);
                 if(combatMode==='battle')await page.screenshot({path:`${output}/${name}-pikachu-actions.png`});
                 await page.locator('[data-verb="戦う"]').click();await page.locator('[data-action="judge"]').click();
                 await page.locator('#overlay[data-kind="result"]').waitFor();

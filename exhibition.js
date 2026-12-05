@@ -2,9 +2,9 @@ import {createSceneCamera} from './exhibition-camera.js?v=story25';
 import {createActionFeedback} from './exhibition-feedback.js?v=combat36';
 import {storyScene,storyFacts,storyOptions,storyEnding,storyReward} from './exhibition-story.js?v=combat36';
 import {createCampAmbience} from './exhibition-ambience.js?v=goals35';
-import {SAVE_KEY,SCENES,SAMPLES,LEGACY_SAMPLES,freshState,restoreState,addItem,enterStage,validateJudgment,applyJudgment,takeStoryChoice,fallbackJudgment} from './exhibition-core.js?v=combat36';
+import {SAVE_KEY,SCENES,SAMPLES,LEGACY_SAMPLES,freshState,restoreState,addItem,enterStage,validateJudgment,applyJudgment,takeStoryChoice,fallbackJudgment} from './exhibition-core.js?v=actions37';
 import {worldArt} from './exhibition-world.js?v=goals35';
-import {ACTION_CACHE_KEY,ACTION_GUIDANCE,ACTION_VERBS,CUSTOM_VERB,validCustomIdea,availableActions,actionCacheKey,sceneActionSchema,candidateVerbs,validateActions,isCompanion} from './exhibition-actions.js?v=combat36';
+import {ACTION_CACHE_KEY,ACTION_GUIDANCE,ACTION_VERBS,CUSTOM_VERB,validCustomIdea,availableActions,actionCacheKey,sceneActionSchema,candidateVerbs,validateActions,isCompanion} from './exhibition-actions.js?v=actions37';
 
 import {WORLD_CHANGES,CHANGE_HINTS,episodeFacts,episodeGoal,allowedWorldChanges} from './exhibition-episodes.js?v=combat36';
 

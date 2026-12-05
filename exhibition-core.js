@@ -1,5 +1,5 @@
 // Exhibition rules are independent of the experiment and research stores.
-import {candidateVerbs,CUSTOM_VERB,validCustomIdea,isCompanion} from './exhibition-actions.js?v=combat36';
+import {candidateVerbs,CUSTOM_VERB,validCustomIdea,isCompanion} from './exhibition-actions.js?v=actions37';
 import {storyEvent,storyOptions,STORY_TAGS,STORY_VISUALS,DISCOVERIES} from './exhibition-story.js?v=combat36';
 import {WORLD_CHANGES,allowedWorldChanges,episodeGoal,episodeResult,isSceneExit} from './exhibition-episodes.js?v=combat36';
 export const SAVE_KEY = 'semantic-map-adventure-exhibition-v01';
