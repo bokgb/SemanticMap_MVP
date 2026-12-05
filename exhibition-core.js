@@ -111,12 +111,47 @@ export function takeStoryChoice(s,id){
     s.progress[stage]=s.cleared[stage]?2:episodeGoal(s).step;
     return choice;
 }
+export function difficultyContext(s){
+    let consecutiveFailures=0;
+    if(s.phase==='play'&&!s.cleared[s.stage]){
+        for(let i=s.log.length-1;i>=0;i--){
+            const entry=s.log[i];if(entry.stage!==s.stage||!['failure','partial','success'].includes(entry.outcome))continue;
+            if(entry.outcome!=='failure')break;consecutiveFailures++;
+        }
+    }
+    return {consecutiveFailures,assistLevel:consecutiveFailures>=4?2:consecutiveFailures>=2?1:0};
+}
+function assistedFallback(s,action,item,result){
+    const {assistLevel}=difficultyContext(s);
+    const target=SCENES[s.stage]?.targets.find(t=>t.id===action.target),v=action.verb;
+    if(!assistLevel||result.outcome!=='failure'||!item||isCompanion(item)||!target||!candidateVerbs(item,target).includes(v))return result;
+    const can=candidateVerbs(item,target),name=item.word;
+    let use='',clue='',resolved='',change='',exit='';
+    if(s.stage===0&&action.target==='vines'&&['動かす','支える'].includes(v)&&can.includes('支える')){
+        use=`${name}でつるを${v==='支える'?'支え、取っ手からずらした':'少しずつ動かした'}。`;clue='つるがゆるみ、取っ手に手が届くようになった。';resolved='ゆるんでいたつるが外れ、きみが取っ手を回すと門が開いた。';change='gate-ready';exit='enter-quiet';
+    }else if(s.stage===0&&action.target==='gate'&&['押す','開ける'].includes(v)){
+        use=`${name}を石の門の取っ手に当て、${v==='押す'?'押した':'門を開けようとした'}。`;clue='留め具が少し動いた。取っ手を回せそうだ。';resolved='ゆるんでいた留め具が外れ、門がゆっくり開いた。';change='gate-ready';exit='enter-quiet';
+    }else if(s.stage===1&&action.target==='monster'&&['見せる','楽しませる'].includes(v)){
+        use=`${name}を魔物に${v==='見せる'?'見せた':'見せて動かし、楽しませた'}。`;clue='魔物が道具に興味を示した。話を聞いてくれそうだ。';resolved='魔物は道具をよく見ようと脇へ移り、通り道がひらいた。';change='guardian-calm';exit='leave-guardian';
+    }else if(s.stage===1&&action.target==='glow'&&['支える','結ぶ','包む','直す'].includes(v)){
+        const uses={支える:'小さな灯の風よけを支えた',結ぶ:'小さな灯の風よけを結んだ',包む:'小さな灯のランタンを包んだ',直す:'小さな灯の風よけを直した'};
+        use=`${name}で${uses[v]}。`;clue='割れ目から入る風が弱まり、灯が落ち着いた。';resolved='小さな割れ目がふさがり、灯を守ったきみをスライムが出口へ案内した。';change='lantern-sheltered';exit='escort-light';
+    }else if(s.stage===2&&action.target==='altar'&&['包む','結ぶ','照らす'].includes(v)){
+        use=`${name}で${{包む:'祭壇の風よけを包んで風を防いだ',結ぶ:'祭壇の風よけを結んで固定した',照らす:'祭壇を照らした'}[v]}。`;
+        clue=v==='照らす'?'光の中に、左向きの印が浮かんだ。':'すき間風が弱まり、火種が明るくなった。';resolved=v==='照らす'?'左向きの印が見え、きみが輪を回すと帰り道がひらいた。':'風が止まり、残っていた火種から帰り道へ光がつながった。';change=v==='照らす'?'exit-mark-found':'wind-blocked';exit=v==='照らす'?'exit-aligned':'light-connected';
+    }else if(s.stage===2&&action.target==='spirit'&&['見せる','楽しませる'].includes(v)){
+        use=`${name}を精霊に${v==='見せる'?'見せた':'見せて動かし、楽しませた'}。`;clue='精霊がほほえみ、祭壇の左向きの印を指した。';resolved='精霊が道具に心をひらき、森のしるしと帰り道を教えてくれた。';change='exit-mark-found';exit='spirit-guidance';
+    }
+    if(!use)return result;
+    const success=assistLevel===2,leftBehind=['glow','altar'].includes(action.target)&&['包む','結ぶ'].includes(v);
+    return {...result,outcome:success?'success':'partial',toolUse:'きみは'+use,narrative:success?resolved:clue,worldChange:success?exit:change,nextHook:'',itemEffect:leftBehind?'consume':'keep'};
+}
 // The fallback is deliberately small and visible; arbitrary objects still go to AI.
 export function fallbackJudgment(s,action) {
     const item=s.bag.find(i=>i.id===action.itemId),word=item?.word||'',v=action.verb;
     const target=SCENES[s.stage]?.targets.find(t=>t.id===action.target)?.name||'';
     const result=(outcome,toolUse,narrative,itemEffect='keep')=>{
-        return {outcome,toolUse:'きみは'+toolUse,narrative,itemEffect,newName:''};
+        return assistedFallback(s,action,item,{outcome,toolUse:'きみは'+toolUse,narrative,itemEffect,newName:''});
     };
     if(isCompanion(item)){
         const act=v===CUSTOM_VERB?String(action.idea||'').trim():v;
