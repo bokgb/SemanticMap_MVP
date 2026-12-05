@@ -66,6 +66,19 @@ export function addItem(s,item,replaceId) {
     else s.bag.push(item);
     s.shots--;if(s.phase==='prep')s.prepared++;return true;
 }
+export function canDiscardItem(s,id){
+    return ['prep','play'].includes(s.phase)&&s.bag.some(item=>item.id===id)&&(s.phase==='prep'||s.shots>0||s.bag.length>1||s.cleared[s.stage]);
+}
+export function discardItem(s,id){
+    if(!canDiscardItem(s,id))return null;
+    const index=s.bag.findIndex(i=>i.id===id),item=s.bag[index],uniqueWord=s.bag.filter(i=>i.word===item.word).length===1;
+    s.bag.splice(index,1);
+    // Preserve the latest earned receipt without duplicating a photo in every attempt.
+    const receipt=s.log.filter(entry=>['partial','success'].includes(entry.outcome)&&(entry.itemId===id||entry.itemId===undefined&&uniqueWord&&entry.word===item.word)).at(-1);
+    if(receipt&&!receipt.photo)receipt.photo=item.photo;
+    if(s.phase==='prep'){s.prepared--;s.shots=Math.min(3,s.shots+1);}
+    return item;
+}
 export function enterStage(s) {
     if(s.phase==='prep'&&s.prepared===3){s.stage=0;s.phase='play';s.shots++;return true;}
     if(s.phase==='play'&&s.cleared[s.stage]){if(s.stage===2)s.phase='journal';else{s.stage++;s.shots++;}return true;}
@@ -93,7 +106,7 @@ export function applyJudgment(s,{target,verb,itemId,idea},r,source) {
     const companion=isCompanion(item),actionText=verb===CUSTOM_VERB?idea.trim():verb,sentence=companion?`きみは${item.word}に、${object.name}を「${actionText}」と頼んだ。`:`きみは${item.word}で、${object.name}に「${actionText}」を試した。`;
     const effect=companion?'consume':r.outcome==='failure'?'keep':r.itemEffect;
     const departure=typeof r.departure==='string'&&r.departure.trim()?r.departure.slice(0,100):`${item.word}は一度の手助けを終え、光の粒になって消えた。`;
-    s.log.push({ruleSet:'goals-1',stage:s.stage,word:item.word,target:object.name,verb:actionText,sentence,toolUse:typeof r.toolUse==='string'?r.toolUse.slice(0,120):'',outcome:r.outcome,narrative:r.narrative,source,effect,worldChange:r.worldChange,nextHook:r.nextHook,...(companion?{kind:'companion',departure,photo:item.photo}:r.outcome==='success'||effect!=='keep'?{photo:item.photo}:{}),...storyEvent(s.stage,{target,verb,idea},item,r,s.cleared[s.stage])});
+    s.log.push({ruleSet:'goals-1',stage:s.stage,itemId:item.id,word:item.word,target:object.name,verb:actionText,sentence,toolUse:typeof r.toolUse==='string'?r.toolUse.slice(0,120):'',outcome:r.outcome,narrative:r.narrative,source,effect,worldChange:r.worldChange,nextHook:r.nextHook,...(companion?{kind:'companion',departure,photo:item.photo}:r.outcome==='success'||effect!=='keep'?{photo:item.photo}:{}),...storyEvent(s.stage,{target,verb,idea},item,r,s.cleared[s.stage])});
     s.progress[s.stage]=s.cleared[s.stage]?2:episodeGoal(s).step;
     if(s.log.at(-1).storyTags.includes('rune'))s.log.at(-1).narrative=s.log.at(-1).consequence;
     if(effect==='consume')s.bag=s.bag.filter(i=>i.id!==itemId);
@@ -105,7 +118,7 @@ export function applyJudgment(s,{target,verb,itemId,idea},r,source) {
 export function takeStoryChoice(s,id){
     const choice=storyOptions(s).find(c=>c.id===id);if(!choice)return null;
     const stage=s.stage;s.cleared[stage]=isSceneExit(stage,choice.worldChange);
-    const evidence=s.log.filter(l=>l.stage===stage&&l.source!=='story'&&l.outcome!=='failure').at(-1),item=evidence&&s.bag.find(i=>i.word===evidence.word);if(evidence&&!evidence.photo&&item)evidence.photo=item.photo;
+    const evidence=s.log.filter(l=>l.stage===stage&&l.source!=='story'&&l.outcome!=='failure').at(-1),item=evidence&&s.bag.find(i=>evidence.itemId?i.id===evidence.itemId:i.word===evidence.word);if(evidence&&!evidence.photo&&item)evidence.photo=item.photo;
     const tags=choice.worldChange==='enter-force'?['noise']:choice.worldChange==='escort-light'?['friend','rescued']:choice.worldChange==='leave-guardian'?['bypass']:[];
     s.log.push({ruleSet:'goals-1',stage,word:choice.word,target:['石の門','魔物','祭壇'][stage],verb:choice.verb,sentence:choice.toolUse,toolUse:choice.toolUse,outcome:'success',narrative:choice.narrative,source:'story',effect:'keep',worldChange:choice.worldChange,nextHook:'',storyTags:tags,visual:choice.visual||'mend',consequence:''});
     s.progress[stage]=s.cleared[stage]?2:episodeGoal(s).step;
